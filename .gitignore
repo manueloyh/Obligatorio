@@ -1,0 +1,27 @@
+# Resultados de compilación
+/Debug/
+/Release/
+/build/
+*.o
+*.d
+*.su
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+
+# Estado local del IDE y rutas propias de depuración
+.metadata/
+*.launch
+*.log
+tool_paths.txt
+
+# Temporales
+*~
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# Conservar .project, .cproject, .mxproject, .settings/ y el .ioc.
