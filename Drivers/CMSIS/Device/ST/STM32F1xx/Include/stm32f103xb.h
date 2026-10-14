@@ -48,7 +48,13 @@
  */
 #define __CM3_REV                  0x0200U  /*!< Core Revision r2p0                           */
  #define __MPU_PRESENT             0U       /*!< Other STM32 devices does not provide an MPU  */
-#define __NVIC_PRIO_BITS           4U       /*!< STM32 uses 4 Bits for the Priority Levels    */
+/* Adaptacion local: ancho medido en la placa del equipo; ver docs/pruebas/01-led.md.
+ * La definicion de compilacion se aplica antes de las funciones inline CMSIS. */
+#ifdef OBLIGATORIO_NVIC_PRIO_BITS
+#define __NVIC_PRIO_BITS           OBLIGATORIO_NVIC_PRIO_BITS
+#else
+#define __NVIC_PRIO_BITS           4U       /*!< Default del STM32F103 de ST */
+#endif
 #define __Vendor_SysTickConfig     0U       /*!< Set to 1 if different SysTick Config is used */
 
 /**

@@ -8,7 +8,7 @@ VS Code y CubeIDE abren la misma carpeta local. Codex edita; CubeIDE compila, pr
 
 ## Estado actual
 
-Base STM32CubeIDE 1.19.0, STM32F103C8T6 y STM32CubeF1 V1.8.7. HSI 8 MHz, sin PLL. Linker: 64 KB Flash y 20 KB RAM. Mapeo aplicado en Obligatorio.ioc y comprobado con carga/exportación de CubeMX. Los fuentes Core ya se regeneraron con las inicializaciones GPIO, TIM1, TIM3 y USART2, y el ejecutable se actualizó a las 11:55 del 14/10/2026 tras el build informado por el usuario. Falta verificar este nuevo mapeo en hardware. Aún no hay FreeRTOS ni Proyecto/.
+Base STM32CubeIDE 1.19.0, STM32F103C8T6 y STM32CubeF1 V1.8.7. HSI 8 MHz, sin PLL. Linker: 64 KB Flash y 20 KB RAM. Mapeo aplicado en Obligatorio.ioc y comprobado con carga/exportación de CubeMX. Los fuentes Core ya se regeneraron con las inicializaciones GPIO, TIM1, TIM3 y USART2, y el ejecutable se actualizó a las 11:55 del 14/10/2026 tras el build informado por el usuario. Falta verificar este nuevo mapeo en hardware. FreeRTOS CMSIS_V1 y Proyecto/ están incorporados para la prueba del LED. Tick 1000 Hz, heap 8192 bytes, pila de prueba 256 palabras. HAL timebase en TIM4; SysTick para el kernel. El driver de LED y su port operan PB12; app_prueba_led.c prueba nueve retornos de API al inicio y luego una secuencia visual. app_init() se llama en RTOS_THREADS y defaultTask se elimina. Build Debug del agente sin errores ni warnings; el usuario confirmó que la placa ejecuta el patrón visual de la prueba tras el ajuste NVIC; informó brillo tenue. No se inspeccionaron todavía los contadores ni el margen de pila. Ver docs/pruebas/01-led.md.
 
 El usuario confirmó compilación sin errores ni warnings y depuración con OpenOCD externo por SWD. No atribuir esta confirmación a una prueba nueva del agente. OpenOCD reportó 256 KiB y device id 0x10010414; no inferir solo de ello el modelo físico ni ampliar el linker sin verificarlo.
 
@@ -64,3 +64,9 @@ Protocolo: texto 9600 bit/s 8N1, LF, hasta 96 bytes. MEAS, GET_STATUS, SET_THRES
 7. Errores, recuperación, documentación y defensa.
 
 Entregables: fuentes, diagrama, protocolo y decisiones. Registrar uso real de IA y pruebas; no inventar resultados. Consigna: entrega 20/10/2026 hasta 21:00 y defensa 21/10/2026. Consultar contradicción de máximo de integrantes si afecta al equipo.
+
+## Pruebas por etapas
+
+La prueba LED está seleccionada como aplicación actual. No usar HAL_Delay tras iniciar scheduler. El contrato y la lógica de LED se mantienen libres de HAL; solo port_led.c la incluye a través de main.h. app_led_prueba y app_led_task_handle son diagnóstico del ensayo, no un canal principal entre tareas. Mantener anotadas pruebas físicas pendientes; no confundir compilación con validación en placa. TIM4 ahora queda reservado para HAL y no debe reutilizarse para el sensor. La PC con PuTTY es el extremo remoto que el usuario desea usar; aún hay que confirmar cómo se conecta a PA2/PA3 y si el docente acepta esa variante. ST-LINK/V2 estándar no tiene VCP: no afirmar que UART pasa por SWD.
+
+La placa usada reporto 3 bits NVIC (0xE0) al iniciar FreeRTOS. Se adapto CMSIS/HAL y FreeRTOS con OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, prioridad minima y tick 7, limite FromISR 5. Mantener configASSERT. Revisar la adaptacion de stm32f103xb.h tras regenerar bibliotecas. Ver docs/pruebas/01-led.md; patrón visual confirmado por el usuario después de compilar y cargar la corrección.

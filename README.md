@@ -4,7 +4,7 @@ Proyecto Blue Pill STM32F103C8T6 con US-015: medición periódica y por botón, 
 
 ## Estado
 
-Base CubeIDE 1.19.0 y STM32CubeF1 V1.8.7. El equipo confirmó build sin errores ni warnings y depuración de la base con OpenOCD externo. El mapeo de periféricos está aplicado en Obligatorio.ioc y fue cargado y exportado por CubeMX. Los fuentes C del mapeo ya fueron regenerados en CubeIDE y el ejecutable se actualizó el 14/10/2026 a las 11:55, según los archivos locales y el build informado por el usuario. Este mapeo todavía no se verificó en hardware. Drivers propios y FreeRTOS aún no implementados.
+Base CubeIDE 1.19.0 y STM32CubeF1 V1.8.7. El equipo confirmó build sin errores ni warnings y depuración de la base con OpenOCD externo. El mapeo de periféricos está aplicado en Obligatorio.ioc y fue cargado y exportado por CubeMX. Los fuentes C del mapeo ya fueron regenerados en CubeIDE y el ejecutable se actualizó el 14/10/2026 a las 11:55, según los archivos locales y el build informado por el usuario. Este mapeo todavía no se verificó en hardware. Driver de LED y tarea de prueba implementados. FreeRTOS CMSIS_V1 está incorporado con tick de 1 ms, heap de 8192 bytes y HAL timebase en TIM4. La prueba compila y el usuario confirmó en su placa el patrón visual del LED tras corregir las prioridades NVIC.
 
 HSI 8 MHz sin PLL; linker 64 KB Flash y 20 KB RAM. OpenOCD reportó 256 KiB; se conserva el linker hasta verificar el dispositivo físico.
 
@@ -37,7 +37,7 @@ Refrescar el proyecto (F5), cerrar y reabrir Obligatorio.ioc si estaba abierto a
 
 Configuración inicial: LED en bajo; botón con pull-up y EXTI por flanco descendente; UART2 asíncrona 9600 bit/s, 8N1; captura directa TIM1_CH3 y salida PWM TIM3_CH1. Los contadores de ambos timers tienen base de 1 microsegundo con el reloj actual de 8 MHz (PSC=7). TIM3 todavía tiene pulso cero: su duración, modo de un pulso y arranque se definirán con el driver del sensor. No iniciar PWM continuo como implementación de TRIG.
 
-Las interrupciones NVIC de botón, captura y UART aún no están habilitadas: se integrarán junto con sus handlers y objetos de sincronización. FreeRTOS todavía no está habilitado y usará su configuración de prioridades al incorporarlo.
+Las interrupciones NVIC de botón, captura y UART aún no están habilitadas: se integrarán junto con sus handlers y objetos de sincronización. FreeRTOS ya está habilitado. Sus interrupciones SVC, PendSV y SysTick y la base HAL en TIM4 están configuradas; las IRQ de los otros dispositivos se activarán al integrarlos.
 
 SYS conserva JTAG de 5 pines y SWD habilitados, como tras reset, para no introducir NOJTAG. Reservar PA15/PB3/PB4; el ST-Link continúa conectado por SWD a PA13/PA14. La selección JTAG en CubeMX no cambia el transporte SWD de OpenOCD.
 
@@ -62,3 +62,9 @@ Guardar actualiza archivos locales; commit registra versión local; push compart
 - AGENTS.md: contexto, arquitectura y etapas para Codex.
 
 Segunda placa, campos completos de STATUS y parámetros finales siguen pendientes. Registrar uso de IA y verificaciones reales en la entrega.
+
+## Prueba del LED
+
+Ver docs/pruebas/01-led.md. El firmware actual repite 2 s encendido, 2 s apagado, seis alternancias cada 500 ms y 2 s apagado. app_led_prueba permite observar nueve comprobaciones de API, fallos y ciclos sin UART. Build Debug verificado por el agente: 0 errores y 0 warnings. El usuario confirmó el patrón visual en la placa el 14/10/2026; informó brillo tenue. Los contadores y el margen de pila no se inspeccionaron todavía.
+
+La placa usada reporto 3 bits NVIC (0xE0) al iniciar FreeRTOS. Se adapto CMSIS/HAL y FreeRTOS con OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, prioridad minima y tick 7, limite FromISR 5. Mantener configASSERT. Revisar la adaptacion de stm32f103xb.h tras regenerar bibliotecas. Ver docs/pruebas/01-led.md; patrón visual confirmado por el usuario después de compilar y cargar la corrección.
