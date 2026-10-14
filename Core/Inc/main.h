@@ -49,6 +49,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -57,6 +59,18 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define UART_TX_Pin GPIO_PIN_2
+#define UART_TX_GPIO_Port GPIOA
+#define UART_RX_Pin GPIO_PIN_3
+#define UART_RX_GPIO_Port GPIOA
+#define US015_TRIG_Pin GPIO_PIN_6
+#define US015_TRIG_GPIO_Port GPIOA
+#define LED_Pin GPIO_PIN_12
+#define LED_GPIO_Port GPIOB
+#define BOTON_Pin GPIO_PIN_13
+#define BOTON_GPIO_Port GPIOB
+#define US015_ECHO_Pin GPIO_PIN_10
+#define US015_ECHO_GPIO_Port GPIOA
 
 /* USER CODE BEGIN Private defines */
 

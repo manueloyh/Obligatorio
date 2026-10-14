@@ -8,7 +8,7 @@ VS Code y CubeIDE abren la misma carpeta local. Codex edita; CubeIDE compila, pr
 
 ## Estado actual
 
-Base STM32CubeIDE 1.19.0, STM32F103C8T6 y STM32CubeF1 V1.8.7. HSI 8 MHz, sin PLL. Linker: 64 KB Flash y 20 KB RAM. Aún no hay FreeRTOS, periféricos del obligatorio ni Proyecto/.
+Base STM32CubeIDE 1.19.0, STM32F103C8T6 y STM32CubeF1 V1.8.7. HSI 8 MHz, sin PLL. Linker: 64 KB Flash y 20 KB RAM. Mapeo aplicado en Obligatorio.ioc y comprobado con carga/exportación de CubeMX. Los fuentes Core ya se regeneraron con las inicializaciones GPIO, TIM1, TIM3 y USART2, y el ejecutable se actualizó a las 11:55 del 14/10/2026 tras el build informado por el usuario. Falta verificar este nuevo mapeo en hardware. Aún no hay FreeRTOS ni Proyecto/.
 
 El usuario confirmó compilación sin errores ni warnings y depuración con OpenOCD externo por SWD. No atribuir esta confirmación a una prueba nueva del agente. OpenOCD reportó 256 KiB y device id 0x10010414; no inferir solo de ello el modelo físico ni ampliar el linker sin verificarlo.
 
@@ -26,6 +26,10 @@ El usuario confirmó compilación sin errores ni warnings y depuración con Open
 ECHO -> slider -> 10 kOhm -> nodo PA10; nodo -> 18 kOhm -> GND. Común del slider hacia 10 kOhm, un contacto a ECHO y el otro libre. Abierto simula ausencia de eco y la entrada permanece baja. LED: PB12 -> 330 Ohm -> ánodo, cátodo a GND.
 
 Montaje reportado: STM32 a 3,3 V desde ST-Link; US-015 a salida marcada 5 V del mismo programador hacia protoboard; GND común. Confirmar los 5 V reales y que el sensor reconoce TRIG a 3,3 V. El pin 5 V de la STM no genera 5 V al alimentarla solo con 3,3 V. No unir otra fuente sin revisar el montaje.
+
+## Configuración inicial del mapeo
+
+El .ioc asigna LED en bajo, botón pull-up con flanco descendente, USART2 9600/8N1, captura TIM1_CH3 directa y PWM TIM3_CH1. Timers PSC=7, ARR=65535 a 8 MHz: cuentas de 1 microsegundo. TIM3 tiene pulso cero hasta implementar el disparo; completar modo de un pulso y duración con el driver, no arrancar PWM continuo para medir. Las IRQ NVIC de EXTI/captura/UART se activarán con sus handlers y sincronización. SYS está en JTAG_5_pins, manteniendo SWD y reservando PA15/PB3/PB4 para evitar generar NOJTAG. Comprobar fuentes tras regenerar.
 
 ## Arquitectura y requisitos
 

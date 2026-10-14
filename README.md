@@ -4,7 +4,7 @@ Proyecto Blue Pill STM32F103C8T6 con US-015: medición periódica y por botón, 
 
 ## Estado
 
-Base CubeIDE 1.19.0 y STM32CubeF1 V1.8.7. El equipo confirmó build sin errores ni warnings y depuración de la base con OpenOCD externo. Drivers propios, periféricos y FreeRTOS aún no implementados.
+Base CubeIDE 1.19.0 y STM32CubeF1 V1.8.7. El equipo confirmó build sin errores ni warnings y depuración de la base con OpenOCD externo. El mapeo de periféricos está aplicado en Obligatorio.ioc y fue cargado y exportado por CubeMX. Los fuentes C del mapeo ya fueron regenerados en CubeIDE y el ejecutable se actualizó el 14/10/2026 a las 11:55, según los archivos locales y el build informado por el usuario. Este mapeo todavía no se verificó en hardware. Drivers propios y FreeRTOS aún no implementados.
 
 HSI 8 MHz sin PLL; linker 64 KB Flash y 20 KB RAM. OpenOCD reportó 256 KiB; se conserva el linker hasta verificar el dispositivo físico.
 
@@ -30,6 +30,16 @@ ECHO -> slider -> 10 kOhm -> PA10, con 18 kOhm de PA10 a GND. Abrir slider corta
 5. Guardar cambios de VS Code y refrescar CubeIDE (F5 sobre el proyecto) antes de compilar.
 
 Al agregar Proyecto/, configurar include paths y comprobar que los .c se compilen. Debug/, Release/ y .launch son locales. Se versionan .project, .cproject, .mxproject, .settings/, fuentes, bibliotecas y .ioc.
+
+## Aplicar el mapeo en CubeIDE
+
+Refrescar el proyecto (F5), cerrar y reabrir Obligatorio.ioc si estaba abierto antes de la edición externa. Verificar etiquetas LED en PB12, BOTON en PB13, US015_TRIG en PA6 y US015_ECHO en PA10. Luego usar Project -> Generate Code para generar la inicialización y compilar.
+
+Configuración inicial: LED en bajo; botón con pull-up y EXTI por flanco descendente; UART2 asíncrona 9600 bit/s, 8N1; captura directa TIM1_CH3 y salida PWM TIM3_CH1. Los contadores de ambos timers tienen base de 1 microsegundo con el reloj actual de 8 MHz (PSC=7). TIM3 todavía tiene pulso cero: su duración, modo de un pulso y arranque se definirán con el driver del sensor. No iniciar PWM continuo como implementación de TRIG.
+
+Las interrupciones NVIC de botón, captura y UART aún no están habilitadas: se integrarán junto con sus handlers y objetos de sincronización. FreeRTOS todavía no está habilitado y usará su configuración de prioridades al incorporarlo.
+
+SYS conserva JTAG de 5 pines y SWD habilitados, como tras reset, para no introducir NOJTAG. Reservar PA15/PB3/PB4; el ST-Link continúa conectado por SWD a PA13/PA14. La selección JTAG en CubeMX no cambia el transporte SWD de OpenOCD.
 
 ## OpenOCD
 
