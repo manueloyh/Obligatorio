@@ -10,9 +10,9 @@ ambos drivers una vez y crea dos tareas independientes de prioridad 1:
 - prueba_us015: pila de 512 palabras, lectura cada 3 s con presupuesto total
   de 200 ms. La espera de captura bloquea solo esta tarea.
 
-uart_tx continúa como tarea de prioridad 2, con pila de 256 palabras; espera
-una cola y el fin de transmisión por interrupciones. Las esperas FreeRTOS
-ceden CPU, por lo que el LED puede avanzar mientras el sensor espera un eco.
+Las esperas FreeRTOS ceden CPU, por lo que el LED puede avanzar mientras
+el sensor espera un eco. La tarea UART se retiró de main; el modo actual
+también incluye la tarea del pulsador (ver 05-boton.md).
 No se asigna una frecuencia del LED según distancia: eso corresponde a Control.
 Los ensayos individuales APP_PRUEBA_LED y APP_PRUEBA_SENSOR siguen disponibles.
 
@@ -43,7 +43,7 @@ Los ensayos individuales APP_PRUEBA_LED y APP_PRUEBA_SENSOR siguen disponibles.
    Pausar: sin_eco debe aumentar; ultima_valida=false y el último dato válido
    se conserva. Reanudar, cerrar slider y esperar 12 s. Al obtener eco válido,
    recuperaciones debe aumentar y el LED debe haber seguido funcionando.
-6. Revisar pila_libre_min_palabras de ambos ensayos y de uart_tx_diag: son
+6. Revisar pila_libre_min_palabras de ambos ensayos: son
    palabras de 4 bytes y deben conservar margen. app_heap_libre_tras_init_bytes
    muestra bytes libres al finalizar app_init, no un valor actualizado en vivo.
 

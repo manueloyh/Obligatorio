@@ -26,7 +26,7 @@ Un rechazo no emite TRIG ni actualiza el instante del último disparo real.
 
 El port marca inicializado y LISTO al terminar su init, o ERROR_INIT si falla.
 La tarea de ensayo publica resultado_init, sensor_inicializado,
-uart_inicializada y tarea_iniciada. ultimo_estado comienza en ERR_STATE,
+y tarea_iniciada. ultimo_estado comienza en ERR_STATE,
 para que un cero de arranque no parezca una lectura OK.
 
 Se acumulan capturas_ok, sin_eco, desbordes_con_subida, capturas_invalidas y
@@ -40,7 +40,7 @@ No se fuerza otro TRIG con ECHO alto ni se inventa una distancia válida.
 1. Terminar el debug anterior y refrescar/compilar en CubeIDE sin Generate Code.
    Cargar el ELF Y sus símbolos nuevos, reiniciar y continuar con F8.
 2. Dejar correr varios periodos. Al consultar Expressions:
-   resultado_init=US015_OK, sensor_inicializado=true, uart_inicializada=true,
+   resultado_init=US015_OK, sensor_inicializado=true,
    tarea_iniciada=true y port_us015_diag.inicializado=true son los valores
    esperados de arranque correcto. En ausencia de una captura todavía,
    LISTO es correcto; INACTIVO deja de ser el diagnóstico de un init exitoso.
@@ -58,8 +58,8 @@ No se fuerza otro TRIG con ECHO alto ni se inventa una distancia válida.
 Live Expressions mostró Feature not available en la configuración genérica
 actual. Eso es independiente del init del sensor. Las lecturas del agente
 por TCL/OpenOCD funcionaron sin detener la CPU; no se configuró aún un visor
-continuo para el usuario. El ensayo UART TX continúa preparado, con conexión
-USB-UART pendiente.
+continuo para el usuario. UART se retiró después de main y quedó en
+experimental/uart-tx; ver 06-uart-aplazada.md.
 
 ## Verificación
 

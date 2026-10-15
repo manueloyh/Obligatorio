@@ -12,14 +12,12 @@ typedef struct {
     uint32_t sin_eco;
     uint32_t otros_errores;
     uint32_t recuperaciones;
-    uint32_t fallos_serial;
     uint32_t pila_libre_min_palabras;
     uint32_t inicio_tick;
     uint32_t fin_tick;
     /* Estos campos separan arranque, tarea y resultado de medicion. */
     us015_status_t resultado_init;
     bool sensor_inicializado;
-    bool uart_inicializada;
     bool tarea_iniciada;
     us015_status_t ultimo_estado;
     bool ultima_valida;

@@ -1,9 +1,7 @@
-/* Ejecuta el C real de ambos drivers. Solo RTOS y ports son dobles de prueba.
+/* Ejecuta el C real del sensor. Solo RTOS y port son dobles de prueba.
  * No modela temporizacion electrica, NVIC, ni el scheduler real. */
 #include "us015.h"
 #include "port_us015.h"
-#include "uart_driver.h"
-#include "port_uart_driver.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
@@ -93,9 +91,6 @@ port_inicio_t port_us015_iniciar(void) {
 }
 void port_us015_cancelar(void) { cancels++; }
 bool port_us015_hubo_subida(void) { return rise; }
-bool port_uart_init(void) { return true; }
-bool port_uart_iniciar_tx(const uint8_t *p,uint16_t n) { (void)p;(void)n;return true; }
-void port_uart_cancelar_tx(void) {}
 
 static void siguiente(void) {
     now+=200; high=false; rise=false; start_fail=false; no_event=0;
@@ -174,23 +169,5 @@ int test_main(void) {
     CHECK(us015_leer(sensor,&result,200)==US015_ERR_SIN_ECO);
     CHECK(now-begin==100 && !sems[0].taken); /* Tick que desborda. */
 
-    uart_driver_t *uart=uart_instancia();
-    uint8_t text[3]={'A','B','C'};
-    CHECK(uart_enviar(uart,text,3,0)==UART_ERR_STATE);
-    CHECK(uart_init(uart)==UART_OK);
-    CHECK(uart_init(uart)==UART_ERR_STATE);
-    CHECK(uart_enviar(NULL,text,3,0)==UART_ERR_PARAM);
-    CHECK(uart_enviar(uart,NULL,3,0)==UART_ERR_PARAM);
-    CHECK(uart_enviar(uart,text,0,0)==UART_ERR_PARAM);
-    CHECK(uart_enviar(uart,text,97,0)==UART_ERR_PARAM);
-    CHECK(uart_enviar(uart,text,3,0)==UART_OK);
-    text[0]='X';
-    CHECK(queues[1].data[0][2]=='A' && queues[1].data[0][4]=='C');
-    CHECK(uart_enviar(uart,text,3,0)==UART_OK);
-    CHECK(uart_enviar(uart,text,3,0)==UART_OK);
-    CHECK(uart_enviar(uart,text,3,0)==UART_OK);
-    begin=now;
-    CHECK(uart_enviar(uart,text,3,20)==UART_ERR_COLA);
-    CHECK(now-begin==20 && uart_tx_diag.encoladas==4 && uart_tx_diag.cola_llena==1);
     return test_failed_line != 0;
 }

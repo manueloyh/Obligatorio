@@ -1,7 +1,7 @@
 # Obligatorio de Sistemas Embebidos
 
 Proyecto STM32CubeIDE para Blue Pill: drivers de LED, sensor US-015 y pulsador,
-con FreeRTOS y transmisión UART. La aplicación final de control por rangos,
+con FreeRTOS. La aplicación final de control por rangos,
 lectura adicional por botón y comandos UART todavía no está integrada.
 
 ## Estado actual
@@ -23,9 +23,13 @@ no quedó identificada; no se afirma estabilidad prolongada ni exactitud contra
 regla. El pulsador fue confirmado como funcionando, sin valores numéricos de
 contadores ni márgenes de pila registrados. Ver las guías por etapa.
 
-UART TX está implementada con cola de tramas copiadas, una tarea transmisora
-y fin por interrupción. USB-UART/PuTTY siguen pendientes de conexión y prueba.
-El ST-Link usado por SWD no proporciona automáticamente esa UART.
+UART se retiró de main por pedido del usuario para revisarla y comprenderla
+antes de integrarla. La implementación anterior quedó conservada en
+[experimental/uart-tx](https://github.com/manueloyh/Obligatorio/tree/experimental/uart-tx).
+main no contiene driver propio UART, tarea TX ni mensajes TEST. Se conserva
+únicamente el mapeo y la inicialización HAL de USART2 que ya tenía la base;
+no se inicia transmisión ni se habilita su interrupción. Ver
+[retirada de UART](docs/pruebas/06-uart-aplazada.md).
 
 ## Hardware
 
@@ -35,7 +39,7 @@ El ST-Link usado por SWD no proporciona automáticamente esa UART.
 | US-015 ECHO, mediante slider y divisor | PA10 / TIM1_CH3 |
 | LED externo, activo alto | PB12 |
 | Pulsador a GND, pull-up, EXTI ambos flancos | PB13 / EXTI13 |
-| USART2 TX / RX | PA2 / PA3 |
+| USART2 TX / RX, reserva del mapeo base | PA2 / PA3 |
 | SWDIO / SWCLK | PA13 / PA14 |
 
 ECHO -> slider -> 10 kOhm -> PA10; PA10 -> 18 kOhm -> GND. El contacto libre
@@ -90,13 +94,13 @@ LED, SENSOR, LED_SENSOR, BOTON y LED_SENSOR_BOTON. Las pruebas son tareas de
 aplicación separadas de los drivers; se podrán sustituir por la aplicación final.
 
 - [LED y prioridades NVIC](docs/pruebas/01-led.md).
-- [US-015, timeouts y UART TX](docs/pruebas/02-us015.md).
+- [US-015 y timeouts](docs/pruebas/02-us015.md).
 - [LED y sensor concurrentes](docs/pruebas/03-led-sensor.md).
 - [Inicialización y diagnóstico ECHO alto](docs/pruebas/04-inicio-sensor.md).
 - [Pulsador y prueba conjunta](docs/pruebas/05-boton.md).
 
 Observar app_led_prueba, app_sensor_prueba, app_boton_prueba, port_us015_diag,
-uart_tx_diag y app_rtos_error. BOTON_TIMEOUT es una espera normal sin nueva
+y app_rtos_error. BOTON_TIMEOUT es una espera normal sin nueva
 pulsación. Para el sensor, ultima_valida indica si la distancia guardada
 corresponde al último intento o es un dato anterior conservado.
 
@@ -105,10 +109,11 @@ con esta configuración genérica. Pausar durante un eco puede invalidar ese
 intento; evaluar recuperación tras reanudar. En las expresiones escribir solo
 el nombre, sin comentarios ni saltos de línea pegados.
 
-Último build Debug: 0 errores y 0 warnings; text=35244, data=196, bss=11588 bytes.
-Pruebas ARM del C real con dependencias simuladas: sensor/cola UART 52, port
-sensor 57, botón 50 y port botón 15; todas pasaron. Los cinco modos pasaron
-compilación sintáctica. Estas pruebas no sustituyen la validación eléctrica,
+Último build limpio Debug: 0 errores y 0 warnings; text=28184, data=112, bss=11216 bytes.
+Pruebas ARM del C real con dependencias simuladas: sensor 38 y port sensor
+57, verificadas tras retirar UART. Las 50 del botón y 15 del port botón
+pasaron en su implementación; su código no cambió en esta retirada. Los cinco
+modos pasaron compilación sintáctica al integrarlos. Estas pruebas no sustituyen la validación eléctrica,
 la planificación real, la exactitud del sensor o la recepción de una PC.
 Ver [tests/us015](tests/us015/README.md) y [tests/boton](tests/boton/README.md).
 Los márgenes de memoria y la prueba prolongada siguen pendientes de registrar.
@@ -126,6 +131,6 @@ Debug/, Release/, sesiones y cachés personales quedan locales.
 - AGENTS.md: contexto y reglas de trabajo para Codex.
 
 Pendientes: unir eventos de botón a adquisiciones, Control/LED por rangos,
-UART RX/parser/comandos y validar la conexión remota acordada con el equipo.
+retomar UART y definir su protocolo/comandos junto con el equipo antes de integrarlos.
 Codex asistió en implementación, integración, documentación y pruebas de software;
 las confirmaciones físicas indicadas corresponden al usuario.

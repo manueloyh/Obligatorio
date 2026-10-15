@@ -51,7 +51,7 @@ Leer docs/referencias/consigna.docx y arquitectura-base.pdf. Los pines de este a
 
 Distancias en mm: <200 a 5 Hz (semiperíodo 100 ms); 200 a <600 a 2 Hz (250 ms); >=600 a 0,5 Hz (1000 ms). LED apagado hasta primera medida válida. Ante fallo conservar última medida y frecuencia válidas e informar error/antigüedad.
 
-Protocolo: texto 9600 bit/s 8N1, LF, hasta 96 bytes. MEAS, GET_STATUS, SET_THRESH, ACK y ERR. Completar campos STATUS, validaciones y ausencia de primera lectura. Segunda placa pendiente. Prioridades, tamaños de colas y timeouts 200 ms sensor/500 ms trama deben validarse.
+UART, protocolo, comandos y formatos están aplazados por el usuario. Las propuestas anteriores no son decisiones finales; definirlos con el equipo antes de integrarlos. El mapeo base conserva USART2 9600/8N1 y PA2/PA3 reservados. Validar prioridades, colas y tiempos cuando se retome.
 
 ## Etapas y verificación
 
@@ -83,7 +83,7 @@ ECO_INCOMPLETO. Intervalo entre disparos 100 ms, espera de aviso max100 ms.
 TIM3 OPM/PWM2, ARR51 CCR1=2, genera 50 us alto; cancelar fuerza fase baja.
 La configuracion fina del sensor se aplica en el port tras MX_TIM_Init.
 
-UART etapa TX: API que copia tramas a cola4x96; tarea unica priority2/stack256,
+Estado UART archivado en experimental/uart-tx (no vigente en main): API que copia tramas a cola4x96; tarea unica priority2/stack256,
 HAL_UART_Transmit_IT y semaforo de fin con timeout250ms. Solo port incluye
 HAL; sin DMA, AbortTransmit no sondea. IRQ sensor y UART priority5, handler
 propio en USER CODE y GenerateHandler=false en ioc. RX no implementado.
@@ -111,7 +111,7 @@ Diagnóstico confirmado 15/10: CPU corriendo, seis checks de init correctos,
 181 y luego 190 intentos todos ECHO_ALTO, PA10 alto (IDR=0xDF1F), diag INACTIVO.
 La precomprobación del driver evitaba llegar al port y actualizar razon.
 Corregida: resultado interno de inicio explícito, LISTO/ERROR_INIT y bool de
-init en port; resultado_init/sensor_inicializado/uart_inicializada/tarea_iniciada
+init en port; resultado_init/sensor_inicializado/tarea_iniciada
 en app. Contadores persistentes de capturas, ausencia, desbordes y rechazos.
 Ver docs/pruebas/04-inicio-sensor.md. No afirmar que la señal física alta se
 resolvió por esta corrección. Captura por cambio de polaridad sin cambios.
@@ -133,3 +133,16 @@ No se accedió a hardware durante esta etapa: usuario corría LED+sensor.
 No afirmar todavía verificación física del pulsador ni márgenes de pila.
 
 Estado confirmado por el usuario antes de publicar, 15/10: prueba simultánea LED/sensor funcionando; tras desconectar/reconectar y cargar no logró reproducir el episodio ECHO alto. Causa física pendiente. Confirmó también que la prueba del pulsador funcionó en placa. No inferir valores de contadores, matriz exhaustiva, exactitud ni márgenes de memoria a partir de esas confirmaciones. La siguiente lectura adicional por pulsación corresponde a aplicación, no al driver, y aún no se implementó.
+
+## Decisión vigente: UART fuera de main
+
+Pedido explícito del usuario 15/10: retirar UART por falta de comprensión
+del código. Guardado en rama experimental/uart-tx desde 0f4dff1. No reintroducir
+driver, tarea ni protocolo mientras esta decisión esté vigente. Explicar y
+definir el diseño con el usuario/equipo antes de retomarlo. El código HAL y
+el mapeo/inicialización base USART2 se conservan; no hay envíos ni IRQ UART
+activada en main. La aplicación del sensor no depende de UART ni tiene
+fallos_serial/uart_inicializada. Ver docs/pruebas/06-uart-aplazada.md.
+Build limpio0/0 y 38+57 checks sensor pasaron. Botón y LED sin cambios.
+Las menciones anteriores de UART implementada son historia de la rama
+experimental, no describen la versión vigente de main. No flashear sin pedido.

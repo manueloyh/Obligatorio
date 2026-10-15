@@ -174,5 +174,4 @@ board=custom
 rtos.0.ip=FREERTOS
 NVIC.TIM1_CC_IRQn=true\:5\:0\:false\:false\:false\:false\:false\:false\:false
 NVIC.TIM1_UP_IRQn=true\:5\:0\:false\:false\:false\:false\:false\:false\:false
-NVIC.USART2_IRQn=true\:5\:0\:false\:false\:false\:false\:false\:false\:false
 NVIC.EXTI15_10_IRQn=true\:5\:0\:false\:false\:false\:false\:false\:false\:false

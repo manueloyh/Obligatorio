@@ -1,4 +1,4 @@
-"""Compila los drivers reales para ARM y ejecuta sus contratos con RTOS/ports falsos.
+"""Compila el driver real para ARM y ejecuta sus contratos con RTOS/ports falsos.
 Requiere Python, unicorn y pyelftools. No accede al ST-Link ni modifica firmware.
 """
 import argparse
@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='us015-contract-') as tmp:
     command=[str(compiler),'-mcpu=cortex-m3','-mthumb','-std=c11','-O1','-g',
              '-ffreestanding','-fno-builtin','-nostdlib','-Wall','-Wextra',
              '-Wl,-e,test_main','-T'+str(ld),'-I'+str(here/'fakes')]
-    for driver in ('us015','uart'):
+    for driver in ('us015',):
         command+=['-I'+str(root/'Proyecto/Drivers'/driver/'Inc')]
     if args.port:
         command += ['-DSTM32F103xB','-DUSE_HAL_DRIVER','-DOBLIGATORIO_NVIC_PRIO_BITS=3U']
@@ -41,8 +41,7 @@ with tempfile.TemporaryDirectory(prefix='us015-contract-') as tmp:
             command += ['-I'+str(root/inc)]
         command += [str(here/'test_port.c'),str(root/'Proyecto/Drivers/us015/Src/port_us015.c')]
     else:
-        command += [str(here/'test_driver.c'),str(root/'Proyecto/Drivers/us015/Src/us015.c'),
-                    str(root/'Proyecto/Drivers/uart/Src/uart_driver.c')]
+        command += [str(here/'test_driver.c'),str(root/'Proyecto/Drivers/us015/Src/us015.c')]
     command += ['-lgcc','-o',str(elf)]
     subprocess.run(command,check=True)
     uc=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
@@ -64,4 +63,4 @@ with tempfile.TemporaryDirectory(prefix='us015-contract-') as tmp:
     failed=struct.unpack('<I',uc.mem_read(symbols['test_failed_line'],4))[0]
     print(f'Comprobaciones: {checks}; primera linea fallida: {failed}')
     if failed or not checks or uc.reg_read(UC_ARM_REG_R0): raise SystemExit(1)
-    print('OK: port real, capturas, IRQ tardia, ausencia, desborde, recuperacion y limpieza.' if args.port else 'OK: contratos, timeout total, recuperacion, dato intacto ante error, avisos viejos, wrap de tick y copia/limite de cola UART.')
+    print('OK: port real, capturas, IRQ tardia, ausencia, desborde, recuperacion y limpieza.' if args.port else 'OK: contratos, timeout total, recuperacion, dato intacto ante error, avisos viejos, wrap de tick.')

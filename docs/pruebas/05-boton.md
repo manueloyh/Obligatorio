@@ -30,7 +30,7 @@ App -> boton.h / boton.c -> port_boton.h / port_boton.c -> HAL.
   No se conserva una pulsación completa ocurrida mientras nadie consume.
 - No se crea una tarea interna del driver. La tarea de ensayo prueba_boton,
   prioridad 1 y pila 256 palabras, ejecuta la espera. LED y sensor tienen su
-  propia tarea; UART TX conserva prioridad 2. El heap sigue siendo 8192 bytes.
+  propia tarea. UART se retiró de main; el heap sigue siendo 8192 bytes.
 
 EXTI usa ambos flancos para validar también la liberación, con prioridad 5,
 compatible con los 3 bits NVIC ya medidos y FreeRTOS. El port configura ambos
