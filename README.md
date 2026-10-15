@@ -1,12 +1,17 @@
 # Obligatorio de Sistemas Embebidos
 
-Proyecto STM32CubeIDE para Blue Pill: drivers de LED, sensor US-015 y pulsador,
+Proyecto STM32CubeIDE para Blue Pill: drivers de LED, sensor US-015, pulsador y UART RX/TX,
 con FreeRTOS. La aplicación final de control por rangos,
-lectura adicional por botón y comandos UART todavía no está integrada.
+lectura adicional por botón y protocolo UART final todavía no está integrada.
+Hay comandos temporales de diagnóstico, acordados con el usuario.
 
 ## Estado actual
 
-El modo predeterminado APP_PRUEBA_LED_SENSOR_BOTON ejecuta tres ensayos:
+El 15/10/2026 el usuario confirmó funcionamiento en placa después de corregir
+el perfil de depuración. La recepción UART desde Arduino Uno queda pendiente
+para el 16/10/2026. Ver [cierre y próximos pasos](docs/pruebas/11-cierre-15-oct.md).
+
+El modo predeterminado APP_PRUEBA_TODO_UART ejecuta cuatro ensayos:
 
 - LED PB12: 2 s encendido, 2 s apagado, seis alternancias cada 500 ms y 2 s apagado.
 - US-015: medición cada 3 s, con mutex y presupuesto total de 200 ms.
@@ -14,6 +19,10 @@ El modo predeterminado APP_PRUEBA_LED_SENSOR_BOTON ejecuta tres ensayos:
   dato válido; las lecturas siguientes pueden recuperar sin reiniciar init.
 - Pulsador PB13: contador de pulsaciones con antirrebote de 30 ms en presión
   y liberación, sin repetición por mantenerlo apretado. No pide mediciones aún.
+- UART USART2 9600/8N1: cola TX y tarea por interrupciones; RX por interrupciones
+  y cola de bytes. Comandos temporales PING, ECO texto, ESTADO y CONFIG 0..100.
+  CONFIG guarda solo un valor de prueba. Mediciones y pulsaciones se publican por
+  colas y salen por serial; no se usan diagnósticos globales como comunicación.
 
 El usuario confirmó en placa los ensayos de LED, sensor y pulsador. Mostró una
 lectura de 135 mm / 792 us y recuperación del sensor; también hubo episodios
@@ -23,13 +32,14 @@ no quedó identificada; no se afirma estabilidad prolongada ni exactitud contra
 regla. El pulsador fue confirmado como funcionando, sin valores numéricos de
 contadores ni márgenes de pila registrados. Ver las guías por etapa.
 
-UART se retiró de main por pedido del usuario para revisarla y comprenderla
-antes de integrarla. La implementación anterior quedó conservada en
-[experimental/uart-tx](https://github.com/manueloyh/Obligatorio/tree/experimental/uart-tx).
-main no contiene driver propio UART, tarea TX ni mensajes TEST. Se conserva
-únicamente el mapeo y la inicialización HAL de USART2 que ya tenía la base;
-no se inicia transmisión ni se habilita su interrupción. Ver
-[retirada de UART](docs/pruebas/06-uart-aplazada.md).
+UART se retomó por pedido del usuario tras explicar su funcionamiento.
+La versión TX anterior permanece en experimental/uart-tx; ahora se añade RX,
+recuperación y comandos temporales separados de los drivers. Ver
+[ensayo serial y comandos temporales](docs/pruebas/07-uart-rx-tx.md).
+Se usará el monitor serial de la PC mediante un Arduino Uno que actúe como
+puente hacia la STM32. El código de Arduino y la prueba física de recepción
+UART todavía están pendientes. El ST-Link/V2 común no transporta UART por SWD.
+La confirmación del funcionamiento en placa no valida el intercambio serial.
 
 ## Hardware
 
@@ -39,7 +49,7 @@ no se inicia transmisión ni se habilita su interrupción. Ver
 | US-015 ECHO, mediante slider y divisor | PA10 / TIM1_CH3 |
 | LED externo, activo alto | PB12 |
 | Pulsador a GND, pull-up, EXTI ambos flancos | PB13 / EXTI13 |
-| USART2 TX / RX, reserva del mapeo base | PA2 / PA3 |
+| USART2 TX / RX | PA2 / PA3 |
 | SWDIO / SWCLK | PA13 / PA14 |
 
 ECHO -> slider -> 10 kOhm -> PA10; PA10 -> 18 kOhm -> GND. El contacto libre
@@ -51,7 +61,7 @@ depuración; se conserva JTAG de 5 pines y SWD, sin introducir NOJTAG.
 
 Base: CubeIDE 1.19.0, STM32CubeF1 V1.8.7, STM32F103C8Tx, HSI 8 MHz sin PLL.
 Linker conservador: 64 KB Flash / 20 KB RAM. FreeRTOS CMSIS_V1, tick de 1 ms,
-heap de 8192 bytes; SysTick para kernel y TIM4 para HAL.
+heap de 12288 bytes; SysTick para kernel y TIM4 para HAL.
 
 1. Clonar y usar File -> Import -> General -> Existing Projects into Workspace.
    Desmarcar Copy projects into workspace. Abrir esa misma carpeta en VS Code.
@@ -66,10 +76,17 @@ heap de 8192 bytes; SysTick para kernel y TIM4 para HAL.
    sobre el mismo programador. tool_paths.txt contiene rutas locales y se ignora.
 5. CubeIDE -> Debug Configurations -> GDB Hardware Debugging: proyecto Obligatorio,
    Debug/Obligatorio.elf, arm-none-eabi-gdb.exe de CubeIDE, Generic TCP/IP,
-   localhost:3333, Load image y Load symbols desde el binario del proyecto.
+   127.0.0.1:3333 (evitar localhost), Load image y Load symbols desde el binario del proyecto.
 6. Terminar la sesión anterior y cargar ELF y símbolos nuevos juntos. Reiniciar
    antes de F8; si la configuración no lo hace, usar `monitor reset halt` en
    Debugger Console y luego F8.
+
+Para la sesión actual quedó preparado el perfil local **Obligatorio OpenOCD local**:
+usa IPv4 explícito, reset antes/después de cargar y compara vectores/código.
+Para el equipo se comparte tools/openocd/Obligatorio_OpenOCD.launch.example;
+copiarlo como .launch y configurar la ruta GDB de cada PC. Ver tools/openocd/README.md
+y docs/pruebas/10-revision-depuracion.md. Se detectó que localhost elegía
+un servicio IPv6 de VS Code con un estado distinto al OpenOCD del BAT.
 
 El servidor ST-LINK original rechazaba la verificación del dispositivo;
 OpenOCD permitió depurarlo. Reportó device id 0x10010414 y 256 KiB de Flash;
@@ -90,7 +107,7 @@ override de stm32f103xb.h al regenerar bibliotecas. Detalles en
 ## Pruebas y diagnóstico
 
 El selector está en Proyecto/App/Inc/app_pruebas_config.h. Mantiene los modos
-LED, SENSOR, LED_SENSOR, BOTON y LED_SENSOR_BOTON. Las pruebas son tareas de
+LED, SENSOR, LED_SENSOR, BOTON, LED_SENSOR_BOTON, UART y TODO_UART. Las pruebas son tareas de
 aplicación separadas de los drivers; se podrán sustituir por la aplicación final.
 
 - [LED y prioridades NVIC](docs/pruebas/01-led.md).
@@ -98,9 +115,14 @@ aplicación separadas de los drivers; se podrán sustituir por la aplicación fi
 - [LED y sensor concurrentes](docs/pruebas/03-led-sensor.md).
 - [Inicialización y diagnóstico ECHO alto](docs/pruebas/04-inicio-sensor.md).
 - [Pulsador y prueba conjunta](docs/pruebas/05-boton.md).
+- [UART RX/TX, PuTTY y protocolo temporal](docs/pruebas/07-uart-rx-tx.md).
+- [Arranque HSI y Error_Handler antes de las tareas](docs/pruebas/08-arranque-hsi.md).
+- [Definiciones privadas y límites de los ports](docs/pruebas/09-capas-ports.md).
+- [Revisión de conexión y perfil OpenOCD local](docs/pruebas/10-revision-depuracion.md).
+- [Cierre confirmado y prueba UART pendiente](docs/pruebas/11-cierre-15-oct.md).
 
 Observar app_led_prueba, app_sensor_prueba, app_boton_prueba, port_us015_diag,
-y app_rtos_error. BOTON_TIMEOUT es una espera normal sin nueva
+uart_diag, app_uart_prueba y app_rtos_error. BOTON_TIMEOUT es una espera normal sin nueva
 pulsación. Para el sensor, ultima_valida indica si la distancia guardada
 corresponde al último intento o es un dato anterior conservado.
 
@@ -109,14 +131,14 @@ con esta configuración genérica. Pausar durante un eco puede invalidar ese
 intento; evaluar recuperación tras reanudar. En las expresiones escribir solo
 el nombre, sin comentarios ni saltos de línea pegados.
 
-Último build limpio Debug: 0 errores y 0 warnings; text=28184, data=112, bss=11216 bytes.
-Pruebas ARM del C real con dependencias simuladas: sensor 38 y port sensor
-57, verificadas tras retirar UART. Las 50 del botón y 15 del port botón
-pasaron en su implementación; su código no cambió en esta retirada. Los cinco
-modos pasaron compilación sintáctica al integrarlos. Estas pruebas no sustituyen la validación eléctrica,
-la planificación real, la exactitud del sensor o la recepción de una PC.
-Ver [tests/us015](tests/us015/README.md) y [tests/boton](tests/boton/README.md).
-Los márgenes de memoria y la prueba prolongada siguen pendientes de registrar.
+Build Debug con UART: 0 errores y 0 warnings; text=38872, data=192,
+bss=15776 bytes (incluye el heap RTOS). Ver el detalle de memoria y la
+matriz física en docs/pruebas/07-uart-rx-tx.md. Pruebas ARM del C real con
+dependencias simuladas: UART385, sensor38+57 y botón50+15, todas pasaron.
+Los siete modos pasaron compilación sintáctica con -Wall -Wextra -Werror.
+Estas pruebas no sustituyen validación eléctrica, planificación real ni
+recepción de una PC. Ver tests/uart, tests/us015 y tests/boton.
+Los mínimos reales de heap/pilas y la prueba prolongada siguen pendientes.
 
 ## Equipo y referencias
 
@@ -131,6 +153,8 @@ Debug/, Release/, sesiones y cachés personales quedan locales.
 - AGENTS.md: contexto y reglas de trabajo para Codex.
 
 Pendientes: unir eventos de botón a adquisiciones, Control/LED por rangos,
-retomar UART y definir su protocolo/comandos junto con el equipo antes de integrarlos.
+definir el protocolo final junto con el equipo y validar RX UART con el Arduino Uno
+y su monitor serial. La recomendación de priorizar sensor todavía no se aplicó:
+sensor1, UART TX2 y demás ensayos1.
 Codex asistió en implementación, integración, documentación y pruebas de software;
 las confirmaciones físicas indicadas corresponden al usuario.

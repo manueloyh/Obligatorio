@@ -49,7 +49,20 @@ UART_HandleTypeDef huart2;
 
 osThreadId defaultTaskHandle;
 /* USER CODE BEGIN PV */
+typedef enum {
+  ARRANQUE_RELOJ_PENDIENTE = 0,
+  ARRANQUE_RELOJ_ESPERANDO_HSI,
+  ARRANQUE_RELOJ_HSI_LISTO,
+  ARRANQUE_RELOJ_HSI_NO_RESPONDE
+} arranque_reloj_estado_t;
 
+/* Diagnostico del arranque, previo a las tareas. No es comunicacion RTOS. */
+volatile struct {
+  arranque_reloj_estado_t estado;
+  uint32_t cr_inicial;
+  uint32_t cr_final;
+  uint32_t comprobaciones;
+} arranque_reloj_diag;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -66,7 +79,31 @@ void StartDefaultTask(void const * argument);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static bool arranque_asegurar_hsi(void)
+{
+  arranque_reloj_diag.cr_inicial = RCC->CR;
+  arranque_reloj_diag.estado = ARRANQUE_RELOJ_ESPERANDO_HSI;
+  arranque_reloj_diag.comprobaciones = 0U;
 
+  /* HAL puede asumir que HSI ya esta activo cuando SWS indica HSI.
+   * Habilitarlo explicitamente conservando los otros bits de RCC_CR. */
+  SET_BIT(RCC->CR, RCC_CR_HSION);
+  /* Solo en arranque, antes del scheduler. Limite de comprobaciones, no
+   * milisegundos: no depender de un tick HAL cuyo reloj estamos preparando. */
+  for (uint32_t intento = 0U; intento < 100000U; ++intento)
+  {
+    arranque_reloj_diag.comprobaciones = intento + 1U;
+    if (READ_BIT(RCC->CR, RCC_CR_HSIRDY) != 0U)
+    {
+      arranque_reloj_diag.cr_final = RCC->CR;
+      arranque_reloj_diag.estado = ARRANQUE_RELOJ_HSI_LISTO;
+      return true;
+    }
+  }
+  arranque_reloj_diag.cr_final = RCC->CR;
+  arranque_reloj_diag.estado = ARRANQUE_RELOJ_HSI_NO_RESPONDE;
+  return false;
+}
 /* USER CODE END 0 */
 
 /**
@@ -86,7 +123,10 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  if (!arranque_asegurar_hsi())
+  {
+    Error_Handler();
+  }
   /* USER CODE END Init */
 
   /* Configure the system clock */

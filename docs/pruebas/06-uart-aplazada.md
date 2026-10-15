@@ -1,4 +1,8 @@
-# UART aplazada y retirada de main — 15/10/2026
+# Historial: UART aplazada y retirada de main — 15/10/2026
+
+Este documento describe la retirada anterior. El usuario luego autorizó retomar
+UART RX/TX y eligió los comandos temporales; el estado actual está en
+[07-uart-rx-tx.md](07-uart-rx-tx.md).
 
 El usuario pidió retirar el driver UART para comprender y revisar su diseño
 antes de integrarlo. La versión anterior completa, commit 0f4dff1, quedó

@@ -1,5 +1,9 @@
 #include "port_us015.h"
-#include "main.h"
+#include "stm32f1xx_hal.h"
+
+/* Mapeo privado de este port STM32. No depende de main.h. */
+#define PORT_US015_ECHO_GPIO GPIOA
+#define PORT_US015_ECHO_PIN  GPIO_PIN_10
 
 /* Handles generados usados exclusivamente por este port. */
 extern TIM_HandleTypeDef htim1;
@@ -12,7 +16,7 @@ volatile port_us015_diag_t port_us015_diag;
 
 bool port_us015_echo_alto(void)
 {
-    return HAL_GPIO_ReadPin(US015_ECHO_GPIO_Port, US015_ECHO_Pin) == GPIO_PIN_SET;
+    return HAL_GPIO_ReadPin(PORT_US015_ECHO_GPIO, PORT_US015_ECHO_PIN) == GPIO_PIN_SET;
 }
 
 bool port_us015_init(void)

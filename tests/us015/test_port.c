@@ -1,5 +1,5 @@
 /* Port real sobre registros emulados: no simula el tiempo electrico. */
-#include "main.h"
+#include "stm32f1xx_hal.h"
 #include "port_us015.h"
 volatile uint32_t test_checks,test_failed_line;
 #define CHECK(x) do { test_checks++; if(!(x) && !test_failed_line) test_failed_line=__LINE__; } while(0)

@@ -9,6 +9,10 @@ volatile uint32_t app_heap_libre_tras_init_bytes;
 TaskHandle_t app_led_task_handle;
 TaskHandle_t app_sensor_task_handle;
 TaskHandle_t app_boton_task_handle;
+TaskHandle_t app_uart_task_handle;
+#if APP_PRUEBA_CON_UART
+#include "app_prueba_uart.h"
+#endif
 
 #if APP_PRUEBA_CON_LED
 #include "app_prueba_led.h"
@@ -24,6 +28,9 @@ TaskHandle_t app_boton_task_handle;
 bool app_init(void)
 {
     /* Inicializar una vez, antes de que arranque el scheduler. */
+#if APP_PRUEBA_CON_UART
+    if (!app_prueba_uart_init()) return false;
+#endif
 #if APP_PRUEBA_CON_BOTON
     if (!app_prueba_boton_init()) return false;
 #endif
@@ -54,6 +61,10 @@ bool app_init(void)
         app_boton_prueba.fallos++;
         return false;
     }
+#endif
+#if APP_PRUEBA_CON_UART
+    if (xTaskCreate(app_prueba_uart_task, "prueba_uart", 512U, NULL,
+                    tskIDLE_PRIORITY + 1U, &app_uart_task_handle) != pdPASS) return false;
 #endif
     /* Diagnostico del arranque; no es el heap libre actualizado en vivo. */
     app_heap_libre_tras_init_bytes = (uint32_t)xPortGetFreeHeapSize();

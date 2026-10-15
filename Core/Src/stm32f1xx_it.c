@@ -24,6 +24,7 @@
 /* USER CODE BEGIN Includes */
 #include "port_us015.h"
 #include "port_boton.h"
+#include "port_uart_driver.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -180,6 +181,7 @@ void TIM4_IRQHandler(void)
 void TIM1_CC_IRQHandler(void) { port_us015_irq(); }
 void TIM1_UP_IRQHandler(void) { port_us015_irq(); }
 void EXTI15_10_IRQHandler(void) { port_boton_irq(); }
+void USART2_IRQHandler(void) { port_uart_irq(); }
 
 
 /* USER CODE END 1 */

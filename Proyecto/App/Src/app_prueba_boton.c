@@ -2,6 +2,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stddef.h>
+#include "app_pruebas_config.h"
+#if APP_PRUEBA_CON_UART
+#include "app_prueba_uart.h"
+#endif
 
 volatile app_boton_diag_t app_boton_prueba = {.ultimo_estado = BOTON_ERR_STATE};
 static boton_t *s_boton;
@@ -42,6 +46,9 @@ void app_prueba_boton_task(void *argument)
         if (estado == BOTON_OK) {
             app_boton_prueba.pulsaciones++;
             app_boton_prueba.ultimo_evento = evento;
+#if APP_PRUEBA_CON_UART
+            app_prueba_uart_boton(evento.numero);
+#endif
         } else if (estado == BOTON_TIMEOUT) {
             app_boton_prueba.esperas_sin_pulsacion++;
         } else {

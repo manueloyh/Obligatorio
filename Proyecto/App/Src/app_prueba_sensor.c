@@ -2,6 +2,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stddef.h>
+#include "app_pruebas_config.h"
+#if APP_PRUEBA_CON_UART
+#include "app_prueba_uart.h"
+#endif
 
 volatile app_sensor_diag_t app_sensor_prueba = {
     .resultado_init = US015_ERR_STATE,
@@ -59,6 +63,9 @@ void app_prueba_sensor_task(void *argument)
             else app_sensor_prueba.otros_errores++;
             /* Conserva el ultimo dato valido; no publica cero como distancia. */
         }
+#if APP_PRUEBA_CON_UART
+        app_prueba_uart_sensor(estado, estado == US015_OK ? &dato : NULL);
+#endif
         error_anterior = estado != US015_OK;
         app_sensor_prueba.pila_libre_min_palabras = uxTaskGetStackHighWaterMark(NULL);
         vTaskDelayUntil(&referencia, pdMS_TO_TICKS(3000U));

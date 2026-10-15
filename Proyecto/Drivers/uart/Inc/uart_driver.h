@@ -1,0 +1,33 @@
+#ifndef UART_DRIVER_H
+#define UART_DRIVER_H
+#include <stdbool.h>
+#include <stdint.h>
+#define UART_TX_MAX 96U
+#define UART_TX_COLA 4U
+#define UART_RX_COLA 64U
+typedef enum {
+    UART_OK = 0, UART_ERR_PARAM, UART_ERR_STATE, UART_ERR_COLA,
+    UART_TIMEOUT, UART_ERR_OCUPADO
+} uart_status_t;
+typedef struct uart_driver uart_driver_t;
+/* Una discontinuidad obliga al consumidor a descartar hasta fin de linea. */
+typedef struct { uint8_t byte; bool discontinuidad; } uart_rx_t;
+typedef struct {
+    uint32_t encoladas, cola_llena, enviadas, fallos_tx;
+    uint32_t bytes_rx, descartados_rx, errores_rx, fallos_rearme_rx;
+    uint32_t pila_tx_libre_min_palabras;
+} uart_diag_t;
+extern volatile uart_diag_t uart_diag;
+uart_driver_t *uart_instancia(void);
+/* Una vez, antes del scheduler. Crea colas y tarea TX; aun no habilita RX. */
+uart_status_t uart_init(uart_driver_t *dev);
+/* Desde tarea: habilita RX; puede repetirse para recuperar un rearme fallido. */
+uart_status_t uart_activar_rx(uart_driver_t *dev);
+/* Copia 1..96 bytes. OK significa encolado, NO entrega confirmada en la PC.
+ * Timeout de cola 0..1000 ms; cada TX tiene presupuesto interno de 250 ms. */
+uart_status_t uart_enviar(uart_driver_t *dev, const uint8_t *datos,
+                          uint16_t longitud, uint32_t timeout_ms);
+/* Un consumidor habitual. Presupuesto 0..1000 ms, incluye mutex y cola.
+ * Salida intacta en error/timeout. No interpretar bytes en ISR. */
+uart_status_t uart_recibir(uart_driver_t *dev, uart_rx_t *dato, uint32_t timeout_ms);
+#endif

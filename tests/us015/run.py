@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory(prefix='us015-contract-') as tmp:
     for driver in ('us015',):
         command+=['-I'+str(root/'Proyecto/Drivers'/driver/'Inc')]
     if args.port:
+        command += ['-I'+str(root/'tests/ports/sin_main')]
         command += ['-DSTM32F103xB','-DUSE_HAL_DRIVER','-DOBLIGATORIO_NVIC_PRIO_BITS=3U']
         for inc in ('Core/Inc','Drivers/STM32F1xx_HAL_Driver/Inc','Drivers/CMSIS/Include','Drivers/CMSIS/Device/ST/STM32F1xx/Include'):
             command += ['-I'+str(root/inc)]

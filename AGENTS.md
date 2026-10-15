@@ -51,7 +51,7 @@ Leer docs/referencias/consigna.docx y arquitectura-base.pdf. Los pines de este a
 
 Distancias en mm: <200 a 5 Hz (semiperíodo 100 ms); 200 a <600 a 2 Hz (250 ms); >=600 a 0,5 Hz (1000 ms). LED apagado hasta primera medida válida. Ante fallo conservar última medida y frecuencia válidas e informar error/antigüedad.
 
-UART, protocolo, comandos y formatos están aplazados por el usuario. Las propuestas anteriores no son decisiones finales; definirlos con el equipo antes de integrarlos. El mapeo base conserva USART2 9600/8N1 y PA2/PA3 reservados. Validar prioridades, colas y tiempos cuando se retome.
+El usuario autorizó UART RX/TX con comandos temporales de prueba. El protocolo final y los parámetros del sistema siguen pendientes del equipo; CONFIG de ensayo no los modifica. El mapeo base conserva USART2 9600/8N1 y PA2/PA3 reservados. Validar prioridades, colas y tiempos cuando se retome.
 
 ## Etapas y verificación
 
@@ -67,7 +67,7 @@ Entregables: fuentes, diagrama, protocolo y decisiones. Registrar uso real de IA
 
 ## Pruebas por etapas
 
-La prueba LED_SENSOR_BOTON está seleccionada mediante app_pruebas_config.h: crea las tareas independientes LED, sensor y pulsador. Ver docs/pruebas/05-boton.md. Se conservan APP_PRUEBA_LED y APP_PRUEBA_SENSOR para aislar ensayos. Ver docs/pruebas/03-led-sensor.md. No usar HAL_Delay tras iniciar scheduler. El contrato y la lógica de LED se mantienen libres de HAL; solo port_led.c la incluye a través de main.h. app_led_prueba y app_led_task_handle son diagnóstico del ensayo, no un canal principal entre tareas. Mantener anotadas pruebas físicas pendientes; no confundir compilación con validación en placa. TIM4 ahora queda reservado para HAL y no debe reutilizarse para el sensor. La PC con PuTTY es el extremo remoto que el usuario desea usar; aún hay que confirmar cómo se conecta a PA2/PA3 y si el docente acepta esa variante. ST-LINK/V2 estándar no tiene VCP: no afirmar que UART pasa por SWD.
+La prueba LED_SENSOR_BOTON está seleccionada mediante app_pruebas_config.h: crea las tareas independientes LED, sensor y pulsador. Ver docs/pruebas/05-boton.md. Se conservan APP_PRUEBA_LED y APP_PRUEBA_SENSOR para aislar ensayos. Ver docs/pruebas/03-led-sensor.md. No usar HAL_Delay tras iniciar scheduler. El contrato y la lógica de LED se mantienen libres de HAL; solo port_led.c incluye STM32 HAL directamente y define su mapeo privado. app_led_prueba y app_led_task_handle son diagnóstico del ensayo, no un canal principal entre tareas. Mantener anotadas pruebas físicas pendientes; no confundir compilación con validación en placa. TIM4 ahora queda reservado para HAL y no debe reutilizarse para el sensor. La PC con PuTTY es el extremo remoto que el usuario desea usar; aún hay que confirmar cómo se conecta a PA2/PA3 y si el docente acepta esa variante. ST-LINK/V2 estándar no tiene VCP: no afirmar que UART pasa por SWD.
 
 La placa usada reporto 3 bits NVIC (0xE0) al iniciar FreeRTOS. Se adapto CMSIS/HAL y FreeRTOS con OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, prioridad minima y tick 7, limite FromISR 5. Mantener configASSERT. Revisar la adaptacion de stm32f103xb.h tras regenerar bibliotecas. Ver docs/pruebas/01-led.md; patrón visual confirmado por el usuario después de compilar y cargar la corrección.
 
@@ -134,7 +134,7 @@ No afirmar todavía verificación física del pulsador ni márgenes de pila.
 
 Estado confirmado por el usuario antes de publicar, 15/10: prueba simultánea LED/sensor funcionando; tras desconectar/reconectar y cargar no logró reproducir el episodio ECHO alto. Causa física pendiente. Confirmó también que la prueba del pulsador funcionó en placa. No inferir valores de contadores, matriz exhaustiva, exactitud ni márgenes de memoria a partir de esas confirmaciones. La siguiente lectura adicional por pulsación corresponde a aplicación, no al driver, y aún no se implementó.
 
-## Decisión vigente: UART fuera de main
+## Historial: retirada de UART (sustituido por la etapa siguiente)
 
 Pedido explícito del usuario 15/10: retirar UART por falta de comprensión
 del código. Guardado en rama experimental/uart-tx desde 0f4dff1. No reintroducir
@@ -146,3 +146,72 @@ fallos_serial/uart_inicializada. Ver docs/pruebas/06-uart-aplazada.md.
 Build limpio0/0 y 38+57 checks sensor pasaron. Botón y LED sin cambios.
 Las menciones anteriores de UART implementada son historia de la rama
 experimental, no describen la versión vigente de main. No flashear sin pedido.
+
+## Estado vigente: UART RX/TX y diagnóstico temporal
+
+El usuario pidió reintegrar UART y autorizó explícitamente PING, ECO texto,
+ESTADO y CONFIG0..100 como comandos TEMPORALES. CONFIG solo es una variable
+de ensayo en RAM. No implementar comandos de control finales por inferencia.
+PC/PuTTY es el extremo remoto elegido; hace falta USB-UART TTL3,3V:
+PA2TX->RX, PA3RX<-TX, GND común; no asumir UART sobre ST-Link/SWD.
+Consulta de puertos COM no devolvió ninguno presente; enlace físico pendiente.
+
+Ver docs/pruebas/07-uart-rx-tx.md y tests/uart. Driver propio opaco, TX cola4x96
+copiada y tarea priority2/stack256, IT+semáforo250ms; RX IT1byte ->cola64 con
+secuencia, presupuesto total incluyendo mutex. ISR sin parser. Pérdida o error
+marca discontinuidad; app descarta hasta fin de línea. El port rearma RX tras
+errores y no aborta TX por errores RX. Cancelar TX no debe borrar pending del
+vector compartido con RX. Arranque RX desde tarea, después del scheduler.
+Aplicación prueba_uart priority1/stack512, parser63chars CR/LF/CRLF con timeout
+interbyte1000ms y descarte; PuTTY local line editing Force on. Tarea app posee
+estado temporal y recibe copias de sensor/botón por cola4; no lee diagnósticos
+globales de otras tareas. Envía sin esperar cola TX llena y cuenta descartes.
+
+Default APP_PRUEBA_TODO_UART=7; UART=6 aísla; cinco modos anteriores conservados.
+Heap RTOS12288 en header y IOC (antes8192); linker64K/20K conservado. Registrar
+heap/pilas reales mediante diagnósticos. No flashear sin pedido. En esta etapa
+no se accedió a la placa ni se cambió el comportamiento LED/botón/sensor.
+385checks UART (126driver/45port/214parser) y regresiones sensor38+57/botón50+15
+pasaron con dependencias simuladas; siete modos pasan syntaxcheck con Werror.
+No afirmar pruebas físicas ni scheduler concurrente validado por esos checks.
+La retirada anterior y referencias a heap8192/UART sin RX son historia.
+
+## Diagnóstico posterior: HSI al arrancar
+
+El usuario mostró Error_Handler <- SystemClock_Config:184 <- main:93;
+falla HAL_RCC_ClockConfig antes de periféricos/app_init. Leyó CR0x20000,
+CFGR0x3f00, FLASH_ACR0. HSION/HSIRDY están en cero. HAL OscConfig asume HSI
+activo si SWS lo indica y solo calibra; ClockConfig rechaza HSIRDY=0.
+Agregado helper arranque_asegurar_hsi en main USER CODE: habilitar HSION,
+esperar máximo100000 comprobaciones preScheduler sin depender de tick, guardar
+arranque_reloj_diag y Error_Handler si no responde. Mantener reloj8MHz y HAL.
+15checks ARM pasaron; carga y confirmación físicas pendientes del usuario.
+Ver docs/pruebas/08-arranque-hsi.md. No asumir origen físico del registro anómalo.
+
+La sesión GDB del usuario conectaba ::1:3333, PID de VS Code; el OpenOCD leído
+directamente por el agente era 127.0.0.1:6666 y no coincidía. No inferir firmware
+distinto ni leer/escribir ese target como si fuese la sesión del usuario.
+No se modificó ejecución ni firmware físico. Banco adicional del agente con
+kernel/heap FreeRTOS reales y ports simulados pasó app_init:6tareas,2224bytes
+libres; no es medición en placa ni prueba del reloj HAL.
+
+## Pedido vigente: hardware privado de los ports
+
+Clase_6.pptx leída, slides31–36: los ports conocen plataforma, pines, handles
+y HAL; slide36 usa STM32 HAL directo y handle extern. Por pedido del usuario,
+los cuatro ports ya no incluyen main.h ni headers de App. LED PB12, botónPB13
+y ECHO PA10 tienen macros PORT_* privados en sus .c. No volver a usar macros
+*_Pin/*_GPIO_Port generados de main.h desde Proyecto/Drivers.
+No ocultar esa dependencia detrás de un board.h que incluya main.h.
+Core generado mantiene sus defines e inicializa periféricos, TIM3/PA6 y UART
+PA2/PA3; los ports conservan extern htim1/htim3/huart2 como infraestructura
+STM32. No se cambió propiedad/inicialización de handles ni comportamiento.
+No afirmar independencia del boot de hardware ni OSAL implementada.
+tests/ports/run.py compila los4ports con main.h prohibido, revisa dependencias
+transitivas y compara pines privados con IOC. Actualizar ambos al mover pines.
+Ports con HAL simulada: boton15/sensor57/UART45checks pasaron; ver doc09.
+
+El usuario decidió usar Arduino Uno como extremo remoto/puente desde el monitor
+serial de la PC, en lugar de PuTTY. Firmware de Arduino no implementado aquí.
+Pidió tener al sensor como mayor prioridad; se propuso sensor3/UARTTX2/resto1,
+pero ese ajuste aún NO se aplicó. Esta refactorización no cambia prioridades.
