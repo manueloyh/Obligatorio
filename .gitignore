@@ -25,3 +25,11 @@ tool_paths.txt
 Thumbs.db
 
 # Conservar .project, .cproject, .mxproject, .settings/ y el .ioc.
+
+# Configuracion IntelliSense personal y entornos de pruebas Python
+/.vscode/c_cpp_properties.json
+/.venv*/
+__pycache__/
+
+# Preferencias locales de la vista de registros
+/.settings/com.st.stm32cube.ide.mcu.sfrview.prefs

@@ -24,7 +24,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "app_prueba_led.h"
+#include "app.h"
 
 /* USER CODE END Includes */
 
@@ -65,8 +65,7 @@ __weak void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTask
 {
   (void)xTask;
   (void)pcTaskName;
-  app_led_prueba.fallos++;
-  app_led_prueba.fase = PRUEBA_LED_ERROR;
+  app_rtos_error = APP_ERROR_PILA;
   taskDISABLE_INTERRUPTS();
   for (;;) {}
 
@@ -79,8 +78,7 @@ __weak void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTask
 /* USER CODE BEGIN 5 */
 __weak void vApplicationMallocFailedHook(void)
 {
-  app_led_prueba.fallos++;
-  app_led_prueba.fase = PRUEBA_LED_ERROR;
+  app_rtos_error = APP_ERROR_MEMORIA;
   taskDISABLE_INTERRUPTS();
   for (;;) {}
 

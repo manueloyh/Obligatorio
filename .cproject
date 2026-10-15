@@ -50,6 +50,9 @@
 
 									<listOptionValue builtIn="false" value="../Proyecto/App/Inc"/>
 									<listOptionValue builtIn="false" value="../Proyecto/Drivers/led/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/us015/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/uart/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/boton/Inc"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/include"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM3"/>
@@ -133,6 +136,9 @@
 
 									<listOptionValue builtIn="false" value="../Proyecto/App/Inc"/>
 									<listOptionValue builtIn="false" value="../Proyecto/Drivers/led/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/us015/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/uart/Inc"/>
+									<listOptionValue builtIn="false" value="../Proyecto/Drivers/boton/Inc"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/include"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS"/>
 									<listOptionValue builtIn="false" value="../Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM3"/>

@@ -22,6 +22,9 @@
 #include "stm32f1xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "port_us015.h"
+#include "port_uart_driver.h"
+#include "port_boton.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -174,5 +177,11 @@ void TIM4_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+/* Ambos vectores de TIM1 usan el port propio para captura y desborde. */
+void TIM1_CC_IRQHandler(void) { port_us015_irq(); }
+void TIM1_UP_IRQHandler(void) { port_us015_irq(); }
+void USART2_IRQHandler(void) { port_uart_irq(); }
+void EXTI15_10_IRQHandler(void) { port_boton_irq(); }
+
 
 /* USER CODE END 1 */

@@ -4,7 +4,7 @@
 
 Comprobar una etapa antes de integrar la siguiente. Para cada módulo: contrato de su API, comprobación física del port y comportamiento de su tarea. Registrar qué se ejecutó realmente y qué queda por verificar. No depender de UART para comprobar el LED.
 
-Este firmware selecciona la prueba LED desde app_init(). No es todavía la aplicación completa del sensor. El driver está basado en la práctica 4 y conserva la separación API -> lógica -> port -> HAL. Se adaptó PC13 activo en bajo a PB12 activo en alto. La aplicación no llama a HAL para operar el LED.
+Este ensayo se selecciona con APP_PRUEBA_LED en app_pruebas_config.h; actualmente esta seleccionado APP_PRUEBA_SENSOR. app_init() crea solo las tareas del ensayo elegido. No es todavía la aplicación completa del sensor. El driver está basado en la práctica 4 y conserva la separación API -> lógica -> port -> HAL. Se adaptó PC13 activo en bajo a PB12 activo en alto. La aplicación no llama a HAL para operar el LED.
 
 Archivos del driver: Proyecto/Drivers/led/Inc/led.h y port_led.h; Src/led.c y port_led.c. Prueba: Proyecto/App/Src/app_prueba_led.c. Arranque: Proyecto/App/Src/app.c. El .cproject incorpora Proyecto y Middlewares e incluye los headers para Debug y Release.
 
@@ -44,7 +44,7 @@ Para observar que la tarea espera, agregar app_led_task_handle a Expressions. Se
 
 - Sin luz, comprobar PB12 -> 330 Ohm -> ánodo y cátodo a GND. Confirmar que se cargó el ejecutable nuevo y que el programa está Running.
 - LED fijo o ciclos sin avanzar: revisar ubicación actual, fallos, fase y hooks de FreeRTOS antes de cambiar cableado.
-- Fallo de creación o desborde de pila queda marcado con fase ERROR y fallos; los hooks detienen la ejecución para diagnosticarla.
+- Fallo de creación o desborde de pila queda marcado con fase ERROR y fallos; los hooks detienen la ejecución para diagnosticarla y registran app_rtos_error, independiente del ensayo seleccionado.
 - Si falla SWD, revisar el mensaje de OpenOCD; esta prueba no introduce NOJTAG ni modifica los pines de programación.
 
 ## Evidencia actual
@@ -129,5 +129,4 @@ que hoy escriben app_led_prueba también pasarán al diagnóstico general de la
 aplicación para eliminar su dependencia del ensayo. Recomendación para esa etapa:
 guardar el ensayo como una variante de prueba seleccionable y excluirlo de la
 compilación final, para no dejar código de prueba mezclado con la aplicación.
-Hoy esa selección todavía no está implementada: la prueba es la aplicación
-activa. No se modificó código ejecutable al documentar y publicar este resultado.
+La etapa del sensor incorporó selección entre APP_PRUEBA_LED y APP_PRUEBA_SENSOR. La aplicación definitiva todavía no está implementada. No se modificó código ejecutable al documentar y publicar este resultado.

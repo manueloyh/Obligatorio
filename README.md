@@ -1,70 +1,131 @@
 # Obligatorio de Sistemas Embebidos
 
-Proyecto Blue Pill STM32F103C8T6 con US-015: medición periódica y por botón, LED por rangos, FreeRTOS y UART con segunda placa.
+Proyecto STM32CubeIDE para Blue Pill: drivers de LED, sensor US-015 y pulsador,
+con FreeRTOS y transmisión UART. La aplicación final de control por rangos,
+lectura adicional por botón y comandos UART todavía no está integrada.
 
-## Estado
+## Estado actual
 
-Base CubeIDE 1.19.0 y STM32CubeF1 V1.8.7. El equipo confirmó build sin errores ni warnings y depuración de la base con OpenOCD externo. El mapeo de periféricos está aplicado en Obligatorio.ioc y fue cargado y exportado por CubeMX. Los fuentes C del mapeo ya fueron regenerados en CubeIDE y el ejecutable se actualizó el 14/10/2026 a las 11:55, según los archivos locales y el build informado por el usuario. Este mapeo todavía no se verificó en hardware. Driver de LED y tarea de prueba implementados. FreeRTOS CMSIS_V1 está incorporado con tick de 1 ms, heap de 8192 bytes y HAL timebase en TIM4. La prueba compila y el usuario confirmó en su placa el patrón visual del LED tras corregir las prioridades NVIC.
+El modo predeterminado APP_PRUEBA_LED_SENSOR_BOTON ejecuta tres ensayos:
 
-HSI 8 MHz sin PLL; linker 64 KB Flash y 20 KB RAM. OpenOCD reportó 256 KiB; se conserva el linker hasta verificar el dispositivo físico.
+- LED PB12: 2 s encendido, 2 s apagado, seis alternancias cada 500 ms y 2 s apagado.
+- US-015: medición cada 3 s, con mutex y presupuesto total de 200 ms.
+  Ausencia de eco y errores no publican una distancia cero ni borran el último
+  dato válido; las lecturas siguientes pueden recuperar sin reiniciar init.
+- Pulsador PB13: contador de pulsaciones con antirrebote de 30 ms en presión
+  y liberación, sin repetición por mantenerlo apretado. No pide mediciones aún.
 
-## Hardware acordado
+El usuario confirmó en placa los ensayos de LED, sensor y pulsador. Mostró una
+lectura de 135 mm / 792 us y recuperación del sensor; también hubo episodios
+de captura inválida y ECHO alto. Tras desconectar/reconectar y cargar, informó
+que el sensor funcionaba y no pudo reproducir el último error. Su causa física
+no quedó identificada; no se afirma estabilidad prolongada ni exactitud contra
+regla. El pulsador fue confirmado como funcionando, sin valores numéricos de
+contadores ni márgenes de pila registrados. Ver las guías por etapa.
+
+UART TX está implementada con cola de tramas copiadas, una tarea transmisora
+y fin por interrupción. USB-UART/PuTTY siguen pendientes de conexión y prueba.
+El ST-Link usado por SWD no proporciona automáticamente esa UART.
+
+## Hardware
 
 | Función | Pin |
 | --- | --- |
-| TRIG | PA6 / TIM3_CH1 |
-| ECHO mediante slider y divisor | PA10 / TIM1_CH3 |
-| LED externo activo en alto | PB12 |
-| Pulsador a GND con pull-up | PB13 / EXTI13 |
+| US-015 TRIG | PA6 / TIM3_CH1 |
+| US-015 ECHO, mediante slider y divisor | PA10 / TIM1_CH3 |
+| LED externo, activo alto | PB12 |
+| Pulsador a GND, pull-up, EXTI ambos flancos | PB13 / EXTI13 |
 | USART2 TX / RX | PA2 / PA3 |
 | SWDIO / SWCLK | PA13 / PA14 |
 
-ECHO -> slider -> 10 kOhm -> PA10, con 18 kOhm de PA10 a GND. Abrir slider corta ECHO y mantiene entrada baja. LED: PB12 -> 330 Ohm -> ánodo; cátodo a GND. STM32 a 3,3 V y sensor a 5 V, GND común.
+ECHO -> slider -> 10 kOhm -> PA10; PA10 -> 18 kOhm -> GND. El contacto libre
+del slider simula ausencia de eco. LED: PB12 -> 330 Ohm -> ánodo; cátodo a GND.
+STM32 a 3,3 V, sensor a 5 V y GND común. PA15/PB3/PB4 siguen reservados para
+depuración; se conserva JTAG de 5 pines y SWD, sin introducir NOJTAG.
 
-## Abrir y compilar
+## Abrir, compilar y depurar
 
-1. Clonar a una carpeta local.
-2. CubeIDE: File -> Import -> General -> Existing Projects into Workspace. Seleccionar carpeta clonada y desmarcar Copy projects into workspace para conservar la misma copia local.
-3. VS Code: File -> Open Folder y abrir esa misma carpeta.
-4. CubeIDE: Obligatorio -> Project -> Build Project. Confirmar 0 errors y Debug/Obligatorio.elf.
-5. Guardar cambios de VS Code y refrescar CubeIDE (F5 sobre el proyecto) antes de compilar.
+Base: CubeIDE 1.19.0, STM32CubeF1 V1.8.7, STM32F103C8Tx, HSI 8 MHz sin PLL.
+Linker conservador: 64 KB Flash / 20 KB RAM. FreeRTOS CMSIS_V1, tick de 1 ms,
+heap de 8192 bytes; SysTick para kernel y TIM4 para HAL.
 
-Al agregar Proyecto/, configurar include paths y comprobar que los .c se compilen. Debug/, Release/ y .launch son locales. Se versionan .project, .cproject, .mxproject, .settings/, fuentes, bibliotecas y .ioc.
+1. Clonar y usar File -> Import -> General -> Existing Projects into Workspace.
+   Desmarcar Copy projects into workspace. Abrir esa misma carpeta en VS Code.
+2. Guardar, refrescar el proyecto con F5 y compilar Debug. Si no reconoce los
+   include paths nuevos, cerrar y reabrir el proyecto en CubeIDE.
+3. Compilar los fuentes ya integrados, sin Generate Code para esta prueba.
+   Los ports completan la configuración fina de timers y EXTI después de
+   MX_Init. Si se regenera en el futuro, revisar handlers propios y el ajuste
+   CMSIS/NVIC explicado abajo antes de cargar el firmware.
+4. Ejecutar tools/openocd/find_cubeide_tools.bat y luego start_openocd.bat.
+   El launcher usa SWD a 1000 kHz y hace reset halt. No iniciar dos servidores
+   sobre el mismo programador. tool_paths.txt contiene rutas locales y se ignora.
+5. CubeIDE -> Debug Configurations -> GDB Hardware Debugging: proyecto Obligatorio,
+   Debug/Obligatorio.elf, arm-none-eabi-gdb.exe de CubeIDE, Generic TCP/IP,
+   localhost:3333, Load image y Load symbols desde el binario del proyecto.
+6. Terminar la sesión anterior y cargar ELF y símbolos nuevos juntos. Reiniciar
+   antes de F8; si la configuración no lo hace, usar `monitor reset halt` en
+   Debugger Console y luego F8.
 
-## Aplicar el mapeo en CubeIDE
+El servidor ST-LINK original rechazaba la verificación del dispositivo;
+OpenOCD permitió depurarlo. Reportó device id 0x10010414 y 256 KiB de Flash;
+eso no basta para identificar el silicio ni ampliar el linker.
 
-Refrescar el proyecto (F5), cerrar y reabrir Obligatorio.ioc si estaba abierto antes de la edición externa. Verificar etiquetas LED en PB12, BOTON en PB13, US015_TRIG en PA6 y US015_ECHO en PA10. Luego usar Project -> Generate Code para generar la inicialización y compilar.
+## Adaptación NVIC de esta placa
 
-Configuración inicial: LED en bajo; botón con pull-up y EXTI por flanco descendente; UART2 asíncrona 9600 bit/s, 8N1; captura directa TIM1_CH3 y salida PWM TIM3_CH1. Los contadores de ambos timers tienen base de 1 microsegundo con el reloj actual de 8 MHz (PSC=7). TIM3 todavía tiene pulso cero: su duración, modo de un pulso y arranque se definirán con el driver del sensor. No iniciar PWM continuo como implementación de TRIG.
+FreeRTOS se detenía en configASSERT al iniciar el scheduler: el STM32F103
+configurado esperaba 4 bits de prioridad, pero la prueba del registro NVIC
+devolvió 0xE0, equivalente a 3 bits implementados.
 
-Las interrupciones NVIC de botón, captura y UART aún no están habilitadas: se integrarán junto con sus handlers y objetos de sincronización. FreeRTOS ya está habilitado. Sus interrupciones SVC, PendSV y SysTick y la base HAL en TIM4 están configuradas; las IRQ de los otros dispositivos se activarán al integrarlos.
+Se mantiene OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, CMSIS/HAL y
+configPRIO_BITS coherentes, tick/PendSV en 7 y límite FromISR en 5.
+No se deshabilitó configASSERT ni se alteró el port de FreeRTOS. Revisar el
+override de stm32f103xb.h al regenerar bibliotecas. Detalles en
+[prueba del LED](docs/pruebas/01-led.md).
 
-SYS conserva JTAG de 5 pines y SWD habilitados, como tras reset, para no introducir NOJTAG. Reservar PA15/PB3/PB4; el ST-Link continúa conectado por SWD a PA13/PA14. La selección JTAG en CubeMX no cambia el transporte SWD de OpenOCD.
+## Pruebas y diagnóstico
 
-## OpenOCD
+El selector está en Proyecto/App/Inc/app_pruebas_config.h. Mantiene los modos
+LED, SENSOR, LED_SENSOR, BOTON y LED_SENSOR_BOTON. Las pruebas son tareas de
+aplicación separadas de los drivers; se podrán sustituir por la aplicación final.
 
-El servidor ST-LINK devolvía Could not verify ST device; el equipo confirmó conexión usando OpenOCD externo. La guía docente está en docs/referencias/guia-openocd.pdf.
+- [LED y prioridades NVIC](docs/pruebas/01-led.md).
+- [US-015, timeouts y UART TX](docs/pruebas/02-us015.md).
+- [LED y sensor concurrentes](docs/pruebas/03-led-sensor.md).
+- [Inicialización y diagnóstico ECHO alto](docs/pruebas/04-inicio-sensor.md).
+- [Pulsador y prueba conjunta](docs/pruebas/05-boton.md).
 
-1. tools/openocd/find_cubeide_tools.bat busca herramientas en C:/ST y genera tool_paths.txt local.
-2. tools/openocd/start_openocd.bat utiliza esas rutas. Mantener consola abierta; el arranque hace reset halt. No iniciar mientras otro servidor usa el programador.
-3. CubeIDE: Debug Configurations -> GDB Hardware Debugging. Main: Obligatorio y Debug/Obligatorio.elf. Debugger: ruta de arm-none-eabi-gdb.exe encontrada, Use remote target, Generic TCP/IP, localhost:3333. Startup: Load image y Load symbols desde el ejecutable del proyecto.
-4. Apply -> Debug; comprobar pausa en main() y continuar con F8.
+Observar app_led_prueba, app_sensor_prueba, app_boton_prueba, port_us015_diag,
+uart_tx_diag y app_rtos_error. BOTON_TIMEOUT es una espera normal sin nueva
+pulsación. Para el sensor, ultima_valida indica si la distancia guardada
+corresponde al último intento o es un dato anterior conservado.
 
-Los helpers del repositorio evitan rutas personales en el launcher, pero todavía no se probaron contra hardware. La prueba confirmada corresponde al procedimiento original. Si CubeIDE no está en C:/ST, adaptar su búsqueda en find_cubeide_tools.bat. Revisar alimentación/cableado y velocidad SWD si se pierde conexión.
+Usar Expressions con CPU pausada; Live Expressions indicó Feature not available
+con esta configuración genérica. Pausar durante un eco puede invalidar ese
+intento; evaluar recuperación tras reanudar. En las expresiones escribir solo
+el nombre, sin comentarios ni saltos de línea pegados.
+
+Último build Debug: 0 errores y 0 warnings; text=35244, data=196, bss=11588 bytes.
+Pruebas ARM del C real con dependencias simuladas: sensor/cola UART 52, port
+sensor 57, botón 50 y port botón 15; todas pasaron. Los cinco modos pasaron
+compilación sintáctica. Estas pruebas no sustituyen la validación eléctrica,
+la planificación real, la exactitud del sensor o la recepción de una PC.
+Ver [tests/us015](tests/us015/README.md) y [tests/boton](tests/boton/README.md).
+Los márgenes de memoria y la prueba prolongada siguen pendientes de registrar.
 
 ## Equipo y referencias
 
-Guardar actualiza archivos locales; commit registra versión local; push comparte commits; pull incorpora cambios del equipo. Usar ramas por cambio y coordinar ediciones del .ioc.
+Guardar actualiza archivos locales; commit registra una versión; push comparte
+commits y pull incorpora cambios del equipo. Coordinar ediciones del .ioc.
+Se versionan fuentes, bibliotecas, configuración de proyecto, .ioc y guías;
+Debug/, Release/, sesiones y cachés personales quedan locales.
 
 - docs/referencias/consigna.docx: letra original.
-- docs/referencias/arquitectura-base.pdf: plan, cuyos pines antiguos se sustituyen por este mapeo.
+- docs/referencias/arquitectura-base.pdf: plan; el pinout vigente es el de arriba.
 - docs/referencias/guia-openocd.pdf: procedimiento docente.
-- AGENTS.md: contexto, arquitectura y etapas para Codex.
+- AGENTS.md: contexto y reglas de trabajo para Codex.
 
-Segunda placa, campos completos de STATUS y parámetros finales siguen pendientes. Registrar uso de IA y verificaciones reales en la entrega.
-
-## Prueba del LED
-
-Ver docs/pruebas/01-led.md. El firmware actual repite 2 s encendido, 2 s apagado, seis alternancias cada 500 ms y 2 s apagado. app_led_prueba permite observar nueve comprobaciones de API, fallos y ciclos sin UART. Build Debug verificado por el agente: 0 errores y 0 warnings. El usuario confirmó el patrón visual en la placa el 14/10/2026; informó brillo tenue. Los contadores y el margen de pila no se inspeccionaron todavía.
-
-La placa usada reporto 3 bits NVIC (0xE0) al iniciar FreeRTOS. Se adapto CMSIS/HAL y FreeRTOS con OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, prioridad minima y tick 7, limite FromISR 5. Mantener configASSERT. Revisar la adaptacion de stm32f103xb.h tras regenerar bibliotecas. Ver docs/pruebas/01-led.md; patrón visual confirmado por el usuario después de compilar y cargar la corrección.
+Pendientes: unir eventos de botón a adquisiciones, Control/LED por rangos,
+UART RX/parser/comandos y validar la conexión remota acordada con el equipo.
+Codex asistió en implementación, integración, documentación y pruebas de software;
+las confirmaciones físicas indicadas corresponden al usuario.

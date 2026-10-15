@@ -19,7 +19,7 @@ El usuario confirmó compilación sin errores ni warnings y depuración con Open
 | US-015 TRIG | PA6 / TIM3_CH1, pulso por hardware |
 | US-015 ECHO | PA10 / TIM1_CH3, captura de entrada |
 | LED externo | PB12, activo en alto, inicialmente apagado |
-| Pulsador | PB13 a GND, pull-up interno, EXTI13 descendente |
+| Pulsador | PB13 a GND, pull-up interno, EXTI13 ambos flancos para antirrebote |
 | UART | USART2: PA2 TX y PA3 RX |
 | ST-Link | PA13 SWDIO, PA14 SWCLK, GND común |
 
@@ -67,6 +67,69 @@ Entregables: fuentes, diagrama, protocolo y decisiones. Registrar uso real de IA
 
 ## Pruebas por etapas
 
-La prueba LED está seleccionada como aplicación actual. No usar HAL_Delay tras iniciar scheduler. El contrato y la lógica de LED se mantienen libres de HAL; solo port_led.c la incluye a través de main.h. app_led_prueba y app_led_task_handle son diagnóstico del ensayo, no un canal principal entre tareas. Mantener anotadas pruebas físicas pendientes; no confundir compilación con validación en placa. TIM4 ahora queda reservado para HAL y no debe reutilizarse para el sensor. La PC con PuTTY es el extremo remoto que el usuario desea usar; aún hay que confirmar cómo se conecta a PA2/PA3 y si el docente acepta esa variante. ST-LINK/V2 estándar no tiene VCP: no afirmar que UART pasa por SWD.
+La prueba LED_SENSOR_BOTON está seleccionada mediante app_pruebas_config.h: crea las tareas independientes LED, sensor y pulsador. Ver docs/pruebas/05-boton.md. Se conservan APP_PRUEBA_LED y APP_PRUEBA_SENSOR para aislar ensayos. Ver docs/pruebas/03-led-sensor.md. No usar HAL_Delay tras iniciar scheduler. El contrato y la lógica de LED se mantienen libres de HAL; solo port_led.c la incluye a través de main.h. app_led_prueba y app_led_task_handle son diagnóstico del ensayo, no un canal principal entre tareas. Mantener anotadas pruebas físicas pendientes; no confundir compilación con validación en placa. TIM4 ahora queda reservado para HAL y no debe reutilizarse para el sensor. La PC con PuTTY es el extremo remoto que el usuario desea usar; aún hay que confirmar cómo se conecta a PA2/PA3 y si el docente acepta esa variante. ST-LINK/V2 estándar no tiene VCP: no afirmar que UART pasa por SWD.
 
 La placa usada reporto 3 bits NVIC (0xE0) al iniciar FreeRTOS. Se adapto CMSIS/HAL y FreeRTOS con OBLIGATORIO_NVIC_PRIO_BITS=3U en Debug/Release, prioridad minima y tick 7, limite FromISR 5. Mantener configASSERT. Revisar la adaptacion de stm32f103xb.h tras regenerar bibliotecas. Ver docs/pruebas/01-led.md; patrón visual confirmado por el usuario después de compilar y cargar la corrección.
+
+## Etapa US-015 implementada
+
+Ver docs/pruebas/02-us015.md. Driver us015 con mutex privado y cola de fin de
+captura; API us015_leer modifica resultado solo en exito y su presupuesto
+incluye mutex/recuperacion. Ensayo cada 3 s, presupuesto 200 ms. Port TIM1 a
+1 MHz: CH3/TI3/PA10 captura subida y luego bajada, cambiando CC3P en ISR. CH4 esta deshabilitado en la revision del 15/10 tras observar CCR3=CCR4 en hardware. TIM1_UP
+rechaza wrap; no convertir eco largo a distancia corta por resta modulo.
+Sin subida al wrap: SIN_ECO; con subida: RANGO. Timeout sin bajada:
+ECO_INCOMPLETO. Intervalo entre disparos 100 ms, espera de aviso max100 ms.
+TIM3 OPM/PWM2, ARR51 CCR1=2, genera 50 us alto; cancelar fuerza fase baja.
+La configuracion fina del sensor se aplica en el port tras MX_TIM_Init.
+
+UART etapa TX: API que copia tramas a cola4x96; tarea unica priority2/stack256,
+HAL_UART_Transmit_IT y semaforo de fin con timeout250ms. Solo port incluye
+HAL; sin DMA, AbortTransmit no sondea. IRQ sensor y UART priority5, handler
+propio en USER CODE y GenerateHandler=false en ioc. RX no implementado.
+La tarea sensor priority1/stack512 mantiene diagnostico app_sensor_prueba,
+con ultimo dato valido separado del estado del intento. Formato TEST es
+temporal. PuTTY y adaptador USB-UART se posponen por pedido del usuario.
+No asumir UART a traves del ST-Link/SWD. No cargar firmware sin solicitud.
+
+Hooks RTOS ya informan app_rtos_error, independientes de las pruebas. Se
+conservan ambos ensayos y el modo LED_SENSOR crea ambos concurrentemente. Las pruebas ARM
+del C real en tests/us015 tienen RTOS/ports o registros/HAL simulados: 50+41
+comprobaciones pasaron. No atribuirlas a hardware. Sensor con lectura y recuperación mostradas por el usuario; estabilidad,
+matriz completa del slider y serial pendientes; no inventar resultados ni confundir SIN_ECO con una
+causa fisica identificada. El ensayo del LED si fue confirmado por el usuario.
+
+Revision 15/10: pruebas de hardware con CPU pausada y pulsos TRIG temporales registraron ambas capturas duales iguales. CH3 en ensayos separados detecto subida y bajada en instantes distintos. Se cambio el port a CH3 secuencial, IC3F4 y diagnostico port_us015_diag. El usuario mostró luego US015_OK, 135 mm / 792 us y recuperaciones=1 tras un desborde; no afirmar estabilidad continua ni causa física del fallo aislado. El agente restauro registros y dejo la CPU pausada; no flasheo.
+
+Modo combinado 15/10: tareas LED y sensor prioridad1, UART TX prioridad2;
+se mantienen secuencia visual fija, período sensor3s y heap8192. El LED no
+depende aún de la distancia. app_heap_libre_tras_init_bytes es una foto del
+heap al finalizar app_init. Prueba simultánea física pendiente; no cargar
+firmware sin solicitud.
+
+Diagnóstico confirmado 15/10: CPU corriendo, seis checks de init correctos,
+181 y luego 190 intentos todos ECHO_ALTO, PA10 alto (IDR=0xDF1F), diag INACTIVO.
+La precomprobación del driver evitaba llegar al port y actualizar razon.
+Corregida: resultado interno de inicio explícito, LISTO/ERROR_INIT y bool de
+init en port; resultado_init/sensor_inicializado/uart_inicializada/tarea_iniciada
+en app. Contadores persistentes de capturas, ausencia, desbordes y rechazos.
+Ver docs/pruebas/04-inicio-sensor.md. No afirmar que la señal física alta se
+resolvió por esta corrección. Captura por cambio de polaridad sin cambios.
+Pruebas ARM: 52+57; hardware de la revisión nuevo pendiente de carga del usuario.
+
+Etapa botón 15/10: driver boton opaco, port PB13 activo bajo y EXTI15_10
+prioridad5. Ambos flancos; semáforo binario + contador/tick ISR. Antirrebote
+30 ms en la tarea, presión y liberación estables, sin autorrepetición ni
+evento al iniciar apretado. API esperar 1..1000ms, presupuesto incluye mutex,
+salida intacta ante timeout/error. Un consumidor habitual, sin historial.
+Sin tarea interna: prueba_boton prioridad1/pila256. Solo cuenta; no agrega
+lecturas todavía. Default LED_SENSOR_BOTON=5; BOTON=4 aísla el ensayo.
+Guarda preScheduler para evitar FromISR antes de la validación NVIC;
+scheduler suspendido después de arrancar sí registra cambios. Handler en
+USER CODE y GenerateHandler=false en ioc. Configuración fina en port; no
+editar generación de main ni regenerar para este ensayo. Build Debug0/0,
+65 checks ARM con dobles pasaron; cinco modos verificados sintácticamente.
+No se accedió a hardware durante esta etapa: usuario corría LED+sensor.
+No afirmar todavía verificación física del pulsador ni márgenes de pila.
+
+Estado confirmado por el usuario antes de publicar, 15/10: prueba simultánea LED/sensor funcionando; tras desconectar/reconectar y cargar no logró reproducir el episodio ECHO alto. Causa física pendiente. Confirmó también que la prueba del pulsador funcionó en placa. No inferir valores de contadores, matriz exhaustiva, exactitud ni márgenes de memoria a partir de esas confirmaciones. La siguiente lectura adicional por pulsación corresponde a aplicación, no al driver, y aún no se implementó.
