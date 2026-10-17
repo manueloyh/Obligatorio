@@ -36,3 +36,6 @@ __pycache__/
 
 # Caché del detector de includes/compiler de cada PC
 /.settings/language.settings.xml
+
+# Estado local generado por Arduino IDE
+**/.theia/

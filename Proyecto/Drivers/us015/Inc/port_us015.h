@@ -41,10 +41,14 @@ typedef struct {
     uint32_t desbordes_con_subida;
     uint32_t capturas_invalidas;
     uint32_t rechazos_echo_alto;
+    uint32_t rearmes, fallos_rearme;
 } port_us015_diag_t;
 extern volatile port_us015_diag_t port_us015_diag;
 
 bool port_us015_init(void);
+/* Solo tarea, mutex tomado y IRQ protegidas. Reconstruye TIM1/TIM3 tras fallo;
+ * no reinicia el MCU ni el modulo US-015 y conserva acumulados de diagnostico. */
+bool port_us015_recuperar(void);
 bool port_us015_echo_alto(void);
 port_inicio_t port_us015_iniciar(void);
 void port_us015_cancelar(void);

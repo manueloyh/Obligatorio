@@ -30,6 +30,7 @@ void HAL_NVIC_SetPriority(IRQn_Type irq,uint32_t p,uint32_t sub) {
     (void)irq;CHECK(p==5 && sub==0);
 }
 void HAL_NVIC_EnableIRQ(IRQn_Type irq) { (void)irq; }
+void HAL_NVIC_DisableIRQ(IRQn_Type irq) { (void)irq; }
 void HAL_NVIC_ClearPendingIRQ(IRQn_Type irq) { (void)irq; }
 void us015_fin_desde_isr(const port_eco_t *e) { last=*e; notices++; }
 
@@ -91,5 +92,26 @@ int test_main(void) {
     arm(); rise(100); fall(1100);
     CHECK(port_us015_diag.capturas_ok==4U && port_us015_diag.rechazos_echo_alto==1U);
     CHECK(port_us015_diag.razon==PORT_DIAG_OK && port_us015_diag.inicializado);
+    /* Reconstruccion del port conserva evidencia y no publica una medida. */
+    uint32_t ok_before = port_us015_diag.capturas_ok;
+    uint32_t desb_before = port_us015_diag.desbordes_con_subida;
+    before = notices;
+    CHECK(port_us015_recuperar());
+    CHECK(port_us015_diag.rearmes == 1U && port_us015_diag.fallos_rearme == 0U);
+    CHECK(port_us015_diag.capturas_ok == ok_before &&
+          port_us015_diag.desbordes_con_subida == desb_before && notices == before);
+    CHECK(TIM1->PSC == 7U && TIM1->ARR == 65535U && TIM3->PSC == 7U && TIM3->ARR == 51U);
+    CHECK(!(TIM1->CR1 & TIM_CR1_CEN) && !(TIM3->CR1 & TIM_CR1_CEN));
+    CHECK(!(RCC->APB2RSTR & RCC_APB2RSTR_TIM1RST) && !(RCC->APB1RSTR & RCC_APB1RSTR_TIM3RST));
+    arm(); rise(900); fall(1488);
+    CHECK(last.estado == PORT_ECO_OK && last.pulso_us == 588U);
+    fail_ic = true;
+    CHECK(!port_us015_recuperar());
+    CHECK(port_us015_diag.fallos_rearme == 1U && !port_us015_diag.inicializado);
+    CHECK(port_us015_iniciar() == PORT_INICIO_NO_LISTO);
+    fail_ic = false;
+    CHECK(port_us015_recuperar());
+    arm(); rise(900); fall(1488);
+    CHECK(last.estado == PORT_ECO_OK);
     return test_failed_line!=0;
 }

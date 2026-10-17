@@ -16,6 +16,8 @@ struct us015 {
     QueueHandle_t eco;
     bool listo;
     bool disparado;
+    bool requiere_rearme;
+    uint32_t duracion_ms;
     TickType_t ultimo_disparo;
     uint32_t numero;
 };
@@ -76,6 +78,19 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
     taskENTER_CRITICAL();
     port_us015_cancelar();
     xQueueReset(dev->eco);
+    if (dev->requiere_rearme) {
+        bool listo = port_us015_recuperar();
+        if (!listo) {
+            taskEXIT_CRITICAL();
+            estado = US015_ERR_CAPTURA;
+            goto cerrar;
+        }
+        dev->requiere_rearme = false;
+    }
+    if (restante(inicio, presupuesto) == 0U) {
+        taskEXIT_CRITICAL();
+        goto cerrar;
+    }
     TickType_t tick_disparo = xTaskGetTickCount();
     port_inicio_t inicio_captura = port_us015_iniciar();
     if (inicio_captura == PORT_INICIO_OK) {
@@ -122,6 +137,8 @@ cerrar:
     taskENTER_CRITICAL();
     port_us015_cancelar();
     xQueueReset(dev->eco); /* Descarta avisos tardios antes de liberar el recurso. */
+    if (estado != US015_OK) dev->requiere_rearme = true;
+    dev->duracion_ms = (uint32_t)(xTaskGetTickCount() - inicio) * portTICK_PERIOD_MS;
     taskEXIT_CRITICAL();
     xSemaphoreGive(dev->mutex);
     return estado;
@@ -158,7 +175,10 @@ us015_status_t us015_obtener_diagnostico(us015_t *dev, us015_diagnostico_t *out)
         .capturas_ok = port_us015_diag.capturas_ok,
         .desbordes_con_subida = port_us015_diag.desbordes_con_subida,
         .sin_eco = port_us015_diag.sin_eco,
-        .rechazos_echo_alto = port_us015_diag.rechazos_echo_alto
+        .rechazos_echo_alto = port_us015_diag.rechazos_echo_alto,
+        .duracion_ms = dev->duracion_ms,
+        .rearmes = port_us015_diag.rearmes,
+        .fallos_rearme = port_us015_diag.fallos_rearme
     };
     taskEXIT_CRITICAL();
     xSemaphoreGive(dev->mutex);

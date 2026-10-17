@@ -29,6 +29,7 @@ typedef struct {
     uint32_t inicio_us, fin_us, pulso_us, flags;
     uint32_t echo_en_irq, echo_ahora;
     uint32_t capturas_ok, desbordes_con_subida, sin_eco, rechazos_echo_alto;
+    uint32_t duracion_ms, rearmes, fallos_rearme;
 } us015_diagnostico_t;
 /* Solo tarea: foto atomica bajo mutex, sin esperar si otra lectura lo posee.
  * No inicia, cancela ni modifica mediciones. Salida intacta ante error.

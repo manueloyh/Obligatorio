@@ -25,6 +25,12 @@ El plan propone priorizar adquisición del sensor: tarea ensayo3, UARTTX2, prueb
 
 Se agregó us015_obtener_diagnostico y publicación de fotos por la cola UART. Cada intento produce mensaje habitual + DIAG ECO (motivo/timestamps/ancho), DIAG PIN (ECHO enIRQ y al tomar la foto, flags) y DIAG CNT (ok/desb/sin/alto). No se cambió el algoritmo de captura ni prioridades. Ver docs/pruebas/12-diagnostico-serial-sensor.md. Build0/0, text39916/data192/bss15776; driver51/port57/parser214checks y prueba de capas pasaron con dobles. Pendiente carga del usuario y ensayo sin pausas. La API foto es observacional, no un resultado ligado a una llamada con lectores concurrentes. Registrar heap/pilas por el mayor tamaño de los eventos. No se operó hardware.
 
+## Recuperación reforzada tras prueba sin pausas - 17/10/2026
+
+El usuario cargó338a302: desbordes repetidos sin pausas con sub901..902/fin0/irq1/ahora1. Abrir slider cambió aSIN_ECO; cerrar volvióDESBORDE. Objeto a10cm levemente inclinado. No se confirmó causa física. Se reforzó recuperación: tras lectura fallida, el siguiente intento bajo mutex/protección resetea porRCC TIM1/TIM3 y reconstruye configuración antes deTRIG. No reiniciaMCU ni sensor. Si falla reconstrucción, no dispara y reintenta después. Se agregó duraciónRTOS ms y rear serial. Las pruebas existentes ya recuperaban con señales simuladas; el cambio cubre estado periférico persistente, no demuestra causa del fallo real. No se cambian prioridades ni captura secuencial/timeout.
+
+Ver docs/pruebas/13-recuperacion-sensor.md para análisis, reproducción y límites. Pruebas driver67/port75; build0/0,text40196/data192/bss15784; siete modos Werror y capas pasaron. Pendiente cargar y comparar20intentos de base, abrir/cerrar5veces y recuperar con objetivo plano perpendicular20..50cm sin pausas. Si sigueDESBORDE conms≈66/irq1/ahora1 yrear aumenta, examinar señal real/alimentación; no declarar módulo defectuoso sin instrumentación.
+
 ## Próximo paso
 
 Cargar el ELF nuevo, reanudar y copiar grupos DIAG de al menos10intentos sin pausas ni slider. Después, si hace falta, seguir con los contadores UART indicados abajo.

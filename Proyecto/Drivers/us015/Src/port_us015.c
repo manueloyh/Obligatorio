@@ -76,6 +76,23 @@ bool port_us015_init(void)
     return true;
 }
 
+bool port_us015_recuperar(void)
+{
+    /* Ambos timers pertenecen exclusivamente al sensor. Limpiar SR/CNT no
+     * reconstruye configuracion ni el estado interno del prescaler/OPM. */
+    port_us015_cancelar();
+    HAL_NVIC_DisableIRQ(TIM1_CC_IRQn);
+    HAL_NVIC_DisableIRQ(TIM1_UP_IRQn);
+    __HAL_RCC_TIM1_FORCE_RESET();
+    __HAL_RCC_TIM3_FORCE_RESET();
+    __HAL_RCC_TIM1_RELEASE_RESET();
+    __HAL_RCC_TIM3_RELEASE_RESET();
+    bool ok = port_us015_init();
+    if (ok) port_us015_diag.rearmes++;
+    else port_us015_diag.fallos_rearme++;
+    return ok;
+}
+
 port_inicio_t port_us015_iniciar(void)
 {
     if (!s_listo) {

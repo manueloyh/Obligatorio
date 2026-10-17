@@ -117,6 +117,9 @@ override de stm32f103xb.h al regenerar bibliotecas. Detalles en
 
 ## Pruebas y diagnóstico
 
+[Recuperación reforzada y prueba de reproducción](docs/pruebas/13-recuperacion-sensor.md),17/10: reinicialización de timers tras error; DIAG agrega ms y rear. Pendiente validación física.
+
+
 Diagnóstico serial del sensor agregado el17/10: [guía y significado de DIAG](docs/pruebas/12-diagnostico-serial-sensor.md). Cada intento añade foto del motivo, ECHO y contadores para observar sin pausar. Pendiente validación del usuario en placa.
 
 

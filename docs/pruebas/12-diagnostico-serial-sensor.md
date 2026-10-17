@@ -1,5 +1,7 @@
 # Diagnóstico serial del sensor sin pausar - 17/10/2026
 
+**Actualización posterior:** ver [recuperación y reproducción](13-recuperacion-sensor.md). DIAG ECO ahora agrega ms y DIAG CNT reemplaza alto por rear. Los ejemplos de abajo documentan el formato inicial338a302.
+
 ## Evidencia que motivó el cambio
 
 El usuario registró 238 -> 266 intentos, capturas_ok fijo en123 y desbordes71 ->99: los28 intentos nuevos fallaron. Luego266 ->275, capturas123 y desbordes99 ->108: otros9 desbordes. Subida en900..901us, sin captura final, ECHO alto al atender IRQ y PA10 bajo al consultar después con CPU pausada. No identifica aún si el pulso dura demasiado o se pierde su bajada; tampoco demuestra tarea bloqueada. Mover el slider de ECHO recupera a veces, según el usuario. No es un reinicio de alimentación del sensor.
