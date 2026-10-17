@@ -4,6 +4,8 @@
 /* Mapeo privado de este port STM32. No depende de main.h. */
 #define PORT_US015_ECHO_GPIO GPIOA
 #define PORT_US015_ECHO_PIN  GPIO_PIN_10
+#define PORT_US015_TRIG_GPIO GPIOA
+#define PORT_US015_TRIG_PIN  GPIO_PIN_6
 
 /* Handles generados usados exclusivamente por este port. */
 extern TIM_HandleTypeDef htim1;
@@ -19,11 +21,42 @@ bool port_us015_echo_alto(void)
     return HAL_GPIO_ReadPin(PORT_US015_ECHO_GPIO, PORT_US015_ECHO_PIN) == GPIO_PIN_SET;
 }
 
+static void configurar_trig(uint32_t modo)
+{
+    GPIO_InitTypeDef gpio = {0};
+    gpio.Pin = PORT_US015_TRIG_PIN;
+    gpio.Mode = modo;
+    gpio.Pull = GPIO_NOPULL;
+    gpio.Speed = GPIO_SPEED_FREQ_LOW;
+    /* Preparar ODR bajo antes de dar al pin el control GPIO. */
+    HAL_GPIO_WritePin(PORT_US015_TRIG_GPIO, PORT_US015_TRIG_PIN, GPIO_PIN_RESET);
+    HAL_GPIO_Init(PORT_US015_TRIG_GPIO, &gpio);
+}
+
+port_us015_pines_t port_us015_leer_pines(void)
+{
+    return (port_us015_pines_t){
+        .echo = port_us015_echo_alto() ? 1U : 0U,
+        .trig = HAL_GPIO_ReadPin(PORT_US015_TRIG_GPIO, PORT_US015_TRIG_PIN) == GPIO_PIN_SET ? 1U : 0U,
+        .echo_cfg = (PORT_US015_ECHO_GPIO->CRH >> 8U) & 0xFU,
+        .trig_cfg = (PORT_US015_TRIG_GPIO->CRL >> 24U) & 0xFU,
+        .remap = AFIO->MAPR
+    };
+}
+
 bool port_us015_init(void)
 {
     s_listo = false;
     port_us015_diag.inicializado = false;
     port_us015_diag.razon = PORT_DIAG_ERROR_INIT;
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    /* Mantener la direccion de ambos pines explicita tambien al recuperar. */
+    GPIO_InitTypeDef echo = {0};
+    echo.Pin = PORT_US015_ECHO_PIN;
+    echo.Mode = GPIO_MODE_INPUT;
+    echo.Pull = GPIO_NOPULL; /* Divisor externo con 18 kOhm a GND. */
+    HAL_GPIO_Init(PORT_US015_ECHO_GPIO, &echo);
+    configurar_trig(GPIO_MODE_OUTPUT_PP);
     RCC_ClkInitTypeDef reloj;
     uint32_t latencia;
     HAL_RCC_GetClockConfig(&reloj, &latencia);
@@ -95,6 +128,15 @@ bool port_us015_recuperar(void)
 
 port_inicio_t port_us015_iniciar(void)
 {
+    /* Foto del intento actual incluso si no llega a disparar. No conservar
+     * timestamps/flags del intento anterior ante ECHO_ALTO o NO_LISTO. */
+    s_subida = false;
+    s_inicio = 0U;
+    port_us015_diag.flags = 0U;
+    port_us015_diag.inicio_us = 0U;
+    port_us015_diag.fin_us = 0U;
+    port_us015_diag.pulso_us = 0U;
+    port_us015_diag.echo_en_irq = 0U;
     if (!s_listo) {
         port_us015_diag.razon = PORT_DIAG_ERROR_INIT;
         return PORT_INICIO_NO_LISTO;
@@ -104,13 +146,6 @@ port_inicio_t port_us015_iniciar(void)
         port_us015_diag.rechazos_echo_alto++;
         return PORT_INICIO_ECHO_ALTO;
     }
-    s_subida = false;
-    s_inicio = 0U;
-    port_us015_diag.flags = 0U;
-    port_us015_diag.inicio_us = 0U;
-    port_us015_diag.fin_us = 0U;
-    port_us015_diag.pulso_us = 0U;
-    port_us015_diag.echo_en_irq = 0U;
     port_us015_diag.razon = PORT_DIAG_ESPERA_SUBIDA;
     __HAL_TIM_SET_COUNTER(&htim1, 0U);
     htim1.Instance->SR = 0U;
@@ -123,6 +158,9 @@ port_inicio_t port_us015_iniciar(void)
     SET_BIT(htim1.Instance->CR1, TIM_CR1_CEN);
     __HAL_TIM_SET_COUNTER(&htim3, 0U);
     htim3.Instance->SR = 0U;
+    /* PWM2 esta preparado en CNT=0 (nivel bajo). Conectar AF solo ahora,
+     * despues de rechazar ECHO alto y justo antes del unico disparo. */
+    configurar_trig(GPIO_MODE_AF_PP);
     SET_BIT(htim3.Instance->CR1, TIM_CR1_CEN);
     return PORT_INICIO_OK;
 }
@@ -137,6 +175,9 @@ void port_us015_cancelar(void)
     HAL_NVIC_ClearPendingIRQ(TIM1_CC_IRQn);
     HAL_NVIC_ClearPendingIRQ(TIM1_UP_IRQn);
     CLEAR_BIT(htim3.Instance->CR1, TIM_CR1_CEN);
+    /* Garantizar reposo bajo aunque TIM3 este parado, en reset o mal
+     * configurado. ECHO conserva siempre su direccion de entrada. */
+    configurar_trig(GPIO_MODE_OUTPUT_PP);
     __HAL_TIM_SET_COUNTER(&htim3, 0U);
     htim3.Instance->EGR = TIM_EGR_UG; /* Fuerza fase PWM2 baja al cancelar. */
     htim3.Instance->SR = 0U;

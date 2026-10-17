@@ -81,23 +81,26 @@ static bool high,rise,start_fail;
 static int no_event;
 static port_eco_t echo;
 static uint32_t triggers,cancels,rearms;
-static bool recovery_fail, latched;
+static bool recovery_fail;
 bool port_us015_init(void) { return true; }
 bool port_us015_recuperar(void) {
     rearms++;
     if (recovery_fail) return false;
-    latched = false;
     return true;
 }
 bool port_us015_echo_alto(void) { return high; }
+port_us015_pines_t port_us015_leer_pines(void) {
+    /* Nivel anomalo inyectado para comprobar que el diagnostico realmente
+     * copia el dato del port, en lugar de rellenar TRIG con cero constante. */
+    return (port_us015_pines_t){.echo=high ? 1U : 0U,.trig=1U,
+        .echo_cfg=4U,.trig_cfg=2U,.remap=0x12340000U};
+}
 port_inicio_t port_us015_iniciar(void) {
     if(start_fail) return PORT_INICIO_NO_LISTO;
     if(high) return PORT_INICIO_ECHO_ALTO;
     triggers++;
     if(!no_event) {
-        port_eco_t aviso = echo;
-        if (latched) aviso.estado = PORT_ECO_DESBORDE;
-        us015_fin_desde_isr(&aviso);
+        us015_fin_desde_isr(&echo);
     }
     return PORT_INICIO_OK;
 }
@@ -202,37 +205,62 @@ int test_main(void) {
     CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_OK);
     CHECK(diag.motivo[0] == 'D' && diag.inicio_us == 900U);
     CHECK(diag.fin_us == 0U && diag.echo_en_irq == 1U && diag.echo_ahora == 0U);
+    CHECK(diag.trig_ahora==1U && diag.echo_config==4U &&
+          diag.trig_config==2U && diag.remap==0x12340000U);
     CHECK(diag.desbordes_con_subida == 108U && !sems[0].taken);
     CHECK(triggers == before && cancels == cancel_before);
     port_us015_diag.razon = (port_us015_razon_t)999U;
     CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_OK);
     CHECK(diag.motivo[0] == 'D'); /* DESCONOCIDO sin acceso fuera del arreglo. */
-    /* Reproducir estado persistente de periferico tras un desborde. Sin
-     * reconstruccion antes de la siguiente lectura latched seguiria fallando. */
-    siguiente(); echo.estado = PORT_ECO_DESBORDE;
-    CHECK(us015_leer(sensor, &result, 200U) == US015_ERR_RANGO);
-    latched = true;
-    siguiente(); unsigned rearms_before = rearms;
-    CHECK(us015_leer(sensor, &result, 200U) == US015_OK);
-    CHECK(!latched && rearms == rearms_before + 1U);
-    siguiente(); rearms_before = rearms;
-    CHECK(us015_leer(sensor, &result, 200U) == US015_OK);
-    CHECK(rearms == rearms_before); /* No resetear perifericos por cada exito. */
+    /* No inventar un estado electrico que desaparece al llamar al reset.
+     * Se verifica la politica: las condiciones externas normales no piden
+     * RCC; al volver ECHO bajo y llegar un eco valido se acepta sin reinicio. */
+    siguiente();
+    CHECK(us015_leer(sensor,&result,200U)==US015_OK);
+    siguiente(); unsigned rearms_before=rearms; before=triggers; high=true;
+    for(unsigned i=0;i<4U;++i) {
+        CHECK(us015_leer(sensor,&result,200U)==US015_ERR_ECHO_ALTO);
+        CHECK(rearms==rearms_before && triggers==before && !sems[0].taken);
+        CHECK(queues[0].count==0U && result.distancia_mm==170U);
+    }
+    high=false;
+    CHECK(us015_leer(sensor,&result,10U)==US015_OK);
+    CHECK(triggers==before+1U && rearms==rearms_before);
 
-    siguiente(); echo.estado = PORT_ECO_DESBORDE;
-    CHECK(us015_leer(sensor, &result, 200U) == US015_ERR_RANGO);
-    siguiente(); recovery_fail = true; before = triggers;
+    siguiente(); no_event=1;
+    CHECK(us015_leer(sensor,&result,200U)==US015_ERR_SIN_ECO);
+    siguiente();
+    CHECK(us015_leer(sensor,&result,200U)==US015_OK);
+    CHECK(rearms==rearms_before);
+    siguiente(); echo.estado=PORT_ECO_DESBORDE;
+    CHECK(us015_leer(sensor,&result,200U)==US015_ERR_RANGO);
+    siguiente();
+    CHECK(us015_leer(sensor,&result,200U)==US015_OK);
+    CHECK(rearms==rearms_before);
+
+    /* Error interno de captura si solicita reconstruccion. Si no puede
+     * prepararse, no emite TRIG y conserva la solicitud para reintentar. */
+    siguiente(); echo.estado=PORT_ECO_INVALIDO;
+    CHECK(us015_leer(sensor,&result,200U)==US015_ERR_CAPTURA);
+    CHECK(rearms==rearms_before);
+    siguiente(); recovery_fail=true; before=triggers;
     CHECK(us015_leer(sensor, &result, 200U) == US015_ERR_CAPTURA);
     CHECK(triggers == before && !sems[0].taken && queues[0].count == 0U);
+    CHECK(rearms==rearms_before+1U);
     recovery_fail = false;
     CHECK(us015_leer(sensor, &result, 200U) == US015_OK);
-    /* Un pulso realmente largo sigue siendo un error aunque se rearme. */
+    CHECK(rearms==rearms_before+2U && triggers==before+1U);
+    rearms_before=rearms;
+    /* Repetir pulsos largos no provoca resetes de los timers ni fabrica
+     * medidas. La primera medida valida posterior debe aceptarse. */
     for (unsigned i = 0; i < 3U; ++i) {
         siguiente(); echo.estado = PORT_ECO_DESBORDE;
         CHECK(us015_leer(sensor, &result, 200U) == US015_ERR_RANGO);
+        CHECK(rearms==rearms_before);
     }
     siguiente();
     CHECK(us015_leer(sensor, &result, 200U) == US015_OK);
+    CHECK(rearms==rearms_before);
     siguiente(); no_event = 1;
     CHECK(us015_leer(sensor, &result, 200U) == US015_ERR_SIN_ECO);
     CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_OK);

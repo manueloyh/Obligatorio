@@ -1,5 +1,6 @@
 # Recuperación del sensor y reproducción - 17/10/2026
 
+**Revisión posterior:** [ECHO alto y reposo de TRIG](14-echo-alto-y-trig.md). El rearme por todos los errores de la versión anterior no resolvió el fallo; ahora es selectivo y el formato PIN/CNT amplió observación. Este documento conserva la etapa histórica.
 ## Qué está demostrado
 
 Sin pausar la CPU, el usuario obtuvo subida900..902us, sin captura final, ECHO alto enIRQ y en la foto posterior, y desbordes repetidos. Al abrir slider obtuvo SIN_ECO con ECHO bajo; al cerrar volvió DESBORDE. No recuperó en esa prueba. Objeto aproximadamente10cm, con leve inclinación, según usuario. En muestras anteriores hubo123capturas válidas y luego28+9intentos consecutivos con desborde; en el arranque posterior solo1correcta.

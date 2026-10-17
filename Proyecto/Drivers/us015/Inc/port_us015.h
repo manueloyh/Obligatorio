@@ -49,6 +49,11 @@ bool port_us015_init(void);
 /* Solo tarea, mutex tomado y IRQ protegidas. Reconstruye TIM1/TIM3 tras fallo;
  * no reinicia el MCU ni el modulo US-015 y conserva acumulados de diagnostico. */
 bool port_us015_recuperar(void);
+typedef struct {
+    uint32_t echo, trig, echo_cfg, trig_cfg, remap;
+} port_us015_pines_t;
+/* Observacion de niveles, modos GPIO y remapeo; no configura ni conduce ECHO. */
+port_us015_pines_t port_us015_leer_pines(void);
 bool port_us015_echo_alto(void);
 port_inicio_t port_us015_iniciar(void);
 void port_us015_cancelar(void);

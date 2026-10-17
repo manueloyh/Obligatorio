@@ -137,7 +137,9 @@ cerrar:
     taskENTER_CRITICAL();
     port_us015_cancelar();
     xQueueReset(dev->eco); /* Descarta avisos tardios antes de liberar el recurso. */
-    if (estado != US015_OK) dev->requiere_rearme = true;
+    /* Un nivel externo alto o un eco ausente/largo no demuestran estado
+     * corrupto del timer. No resetear perifericos por esos resultados. */
+    if (estado == US015_ERR_CAPTURA) dev->requiere_rearme = true;
     dev->duracion_ms = (uint32_t)(xTaskGetTickCount() - inicio) * portTICK_PERIOD_MS;
     taskEXIT_CRITICAL();
     xSemaphoreGive(dev->mutex);
@@ -166,12 +168,17 @@ us015_status_t us015_obtener_diagnostico(us015_t *dev, us015_diagnostico_t *out)
     };
     taskENTER_CRITICAL();
     unsigned razon = (unsigned)port_us015_diag.razon;
+    port_us015_pines_t pines = port_us015_leer_pines();
     *out = (us015_diagnostico_t){
         .motivo = razon < sizeof(motivos) / sizeof(motivos[0]) ? motivos[razon] : "DESCONOCIDO",
         .inicio_us = port_us015_diag.inicio_us, .fin_us = port_us015_diag.fin_us,
         .pulso_us = port_us015_diag.pulso_us, .flags = port_us015_diag.flags,
         .echo_en_irq = port_us015_diag.echo_en_irq,
-        .echo_ahora = port_us015_echo_alto() ? 1U : 0U,
+        .echo_ahora = pines.echo,
+        .trig_ahora = pines.trig,
+        .echo_config = pines.echo_cfg,
+        .trig_config = pines.trig_cfg,
+        .remap = pines.remap,
         .capturas_ok = port_us015_diag.capturas_ok,
         .desbordes_con_subida = port_us015_diag.desbordes_con_subida,
         .sin_eco = port_us015_diag.sin_eco,

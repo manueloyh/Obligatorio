@@ -117,6 +117,9 @@ override de stm32f103xb.h al regenerar bibliotecas. Detalles en
 
 ## Pruebas y diagnóstico
 
+[Revisión de ECHO alto y reposo de TRIG](docs/pruebas/14-echo-alto-y-trig.md), 17/10: diagnóstico por intento limpio, reset selectivo y TRIG GPIO bajo en reposo. El fallo físico sigue pendiente de verificar.
+
+
 [Recuperación reforzada y prueba de reproducción](docs/pruebas/13-recuperacion-sensor.md),17/10: reinicialización de timers tras error; DIAG agrega ms y rear. Pendiente validación física.
 
 

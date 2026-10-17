@@ -7,6 +7,14 @@ Leer este bloque antes del historial de abajo y de estados antiguos en AGENTS/RE
 Repositorio: https://github.com/manueloyh/Obligatorio, rama main. Esta PC usa C:/Users/manuo/Downloads/Continuar-Embebidos/Continuar-Embebidos/proyectos/Obligatorio, abierta en CubeIDE. VS Code y Codex deben editar esa misma carpeta. Ya tiene historial Git completo. Ver SINCRONIZAR.md.
 Antes de editar en otra PC: guardar/subir los cambios de la PC anterior, luego pull --ff-only en la siguiente. No sustituir archivos con otro ZIP. El chat no se sincroniza: actualizar este documento al cerrar una etapa. No flashear ni controlar interfaces sin pedido explícito.
 
+## Estado más reciente: rechazo ECHO alto antes de TRIG - 17/10/2026
+
+El último registro del usuario fue ECHO_ALTO desde arranque, ok/desb/sin=0, ms1, ahora1 y rear49..57; luego SIN_ECO con ahora0/ms67. No se llegó a emitir TRIG en los rechazos. La reinicialización RCC no resolvió el fallo en placa y su contador no representa recuperación física.
+
+Revisión general con dos lecturas independientes: no se encontró otra utilización de PA10/PA6 ni mapeo/PSC/ARR que explique la entrada alta; sí se corrigieron diagnóstico viejo ante precheck, resets RCC por cualquier error y falta de control GPIO explícito de TRIG durante cancelación/reset. Ahora se limpia la foto antes del precheck, RCC se reserva a ERR_CAPTURA y PA6 queda OUTPUT_PP LOW hasta el disparo (AF_PP solo entonces). PA10 se reafirma INPUT/NOPULL con divisor externo; nunca se conduce como salida. DIAG PIN agrega trig, cfg=echo/trig y map; CNT incluye alto y rear. Ver docs/pruebas/14-echo-alto-y-trig.md.
+
+Build0/0, text40636/data192/bss15784; driver91/port214 comprobaciones, siete modos Werror y capas con pinTRIG/IOC pasaron. Las pruebas anteriores de estado latched se retiraron como evidencia artificial de la causa: no reproducían la señal física. Pendiente carga del usuario. Primero slider abierto: ahora0, trig0, cfg4/2 y SIN_ECO. Después cerrado: comparar nivel antesTRIG. Si abierto sigueahora1 con GPIOcorrecto, revisar pin/divisor/pulldown; si solo alto al conectar ramal del módulo, aislar señal/alimentación. No declarar causa física corregida por estos tests.
+
 ## Evidencia actual
 
 - Se comparó con main 35a8314: los fuentes STM32 coinciden normalizando saltos de línea. El paquete local agrega puente ESP8266 y contexto posterior.

@@ -1,5 +1,6 @@
 # Diagnóstico serial del sensor sin pausar - 17/10/2026
 
+**Revisión posterior:** [ECHO alto y reposo de TRIG](14-echo-alto-y-trig.md). El rearme por todos los errores de la versión anterior no resolvió el fallo; ahora es selectivo y el formato PIN/CNT amplió observación. Este documento conserva la etapa histórica.
 **Actualización posterior:** ver [recuperación y reproducción](13-recuperacion-sensor.md). DIAG ECO ahora agrega ms y DIAG CNT reemplaza alto por rear. Los ejemplos de abajo documentan el formato inicial338a302.
 
 ## Evidencia que motivó el cambio
