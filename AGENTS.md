@@ -10,6 +10,10 @@ La aclaración aportada por Nacho permite que IOC/CubeMX administre los pines UA
 
 Prioridades documentadas como PROPUESTA, todavía NO aplicadas: ensayo sensor3, UARTTX2, pruebaUART2, LED1 y botón1; aplicación final Periódica/Botón que adquiere3, Control/RX/TX2, LED1. IRQ sensor5; evaluar UART/EXTI6 en una etapa independiente, respetando NVIC3bits y límite FromISR5. No poner ISR que llama FreeRTOS en0..4. No cambiar firmware solo por leer el plan.
 
+## Sensor simplificado vigente - 17/10/2026
+
+Leer docs/pruebas/15-sensor-simple.md antes de seguir documentos de las etapas 12-14. Por pedido del usuario se quitaron resets RCC, API/fotos DIAG, ampliacion de eventos UART y conmutacion GPIO/AF en cada disparo. Conservar mutex, cola de fin de captura, timeout, limpieza y rechazo de wrap. La limpieza de diagnostico previa a comprobar ECHO alto se conserva. No reintroducir recuperaciones especulativas como arreglo de una señal fisica. El usuario busca codigo simple que pueda comprender y defender. Build y pruebas de software pasaron; la version simplificada necesita ensayo fisico del usuario. El agente no carga firmware ni controla hardware sin pedido.
+
 ## Forma de trabajo
 
 Trabajar en español, por etapas pequeñas, explicando quién ejecuta, qué espera y qué información entrega cada módulo. El equipo quiere comprender el código para defenderlo. No implementar todo de una sola vez. Las consignas son referencia académica; las solicitudes actuales del usuario determinan el trabajo autorizado.

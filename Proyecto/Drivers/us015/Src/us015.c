@@ -6,7 +6,7 @@
 #include "queue.h"
 #include <stddef.h>
 
-#define RECUPERACION_MS 100U
+#define INTERVALO_MINIMO_MS 100U
 #define ESPERA_ECO_MS   100U
 #define DISTANCIA_MIN_MM 20U
 #define DISTANCIA_MAX_MM 4000U
@@ -16,8 +16,6 @@ struct us015 {
     QueueHandle_t eco;
     bool listo;
     bool disparado;
-    bool requiere_rearme;
-    uint32_t duracion_ms;
     TickType_t ultimo_disparo;
     uint32_t numero;
 };
@@ -65,7 +63,7 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
     us015_status_t estado = US015_ERR_OCUPADO;
     if (dev->disparado) {
         TickType_t usado = xTaskGetTickCount() - dev->ultimo_disparo;
-        TickType_t intervalo = pdMS_TO_TICKS(RECUPERACION_MS);
+        TickType_t intervalo = pdMS_TO_TICKS(INTERVALO_MINIMO_MS);
         if (usado < intervalo) {
             TickType_t espera = intervalo - usado;
             if (espera >= restante(inicio, presupuesto)) goto cerrar;
@@ -78,19 +76,6 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
     taskENTER_CRITICAL();
     port_us015_cancelar();
     xQueueReset(dev->eco);
-    if (dev->requiere_rearme) {
-        bool listo = port_us015_recuperar();
-        if (!listo) {
-            taskEXIT_CRITICAL();
-            estado = US015_ERR_CAPTURA;
-            goto cerrar;
-        }
-        dev->requiere_rearme = false;
-    }
-    if (restante(inicio, presupuesto) == 0U) {
-        taskEXIT_CRITICAL();
-        goto cerrar;
-    }
     TickType_t tick_disparo = xTaskGetTickCount();
     port_inicio_t inicio_captura = port_us015_iniciar();
     if (inicio_captura == PORT_INICIO_OK) {
@@ -137,10 +122,6 @@ cerrar:
     taskENTER_CRITICAL();
     port_us015_cancelar();
     xQueueReset(dev->eco); /* Descarta avisos tardios antes de liberar el recurso. */
-    /* Un nivel externo alto o un eco ausente/largo no demuestran estado
-     * corrupto del timer. No resetear perifericos por esos resultados. */
-    if (estado == US015_ERR_CAPTURA) dev->requiere_rearme = true;
-    dev->duracion_ms = (uint32_t)(xTaskGetTickCount() - inicio) * portTICK_PERIOD_MS;
     taskEXIT_CRITICAL();
     xSemaphoreGive(dev->mutex);
     return estado;
@@ -152,42 +133,4 @@ void us015_fin_desde_isr(const port_eco_t *eco)
     if (s_sensor.listo)
         (void)xQueueSendFromISR(s_sensor.eco, eco, &despertar);
     portYIELD_FROM_ISR(despertar);
-}
-
-/* Interfaz explicita de observacion: App no depende del header del port. */
-us015_status_t us015_obtener_diagnostico(us015_t *dev, us015_diagnostico_t *out)
-{
-    if (dev != &s_sensor || out == NULL) return US015_ERR_PARAM;
-    if (!dev->listo || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
-        return US015_ERR_STATE;
-    if (xSemaphoreTake(dev->mutex, 0U) != pdTRUE) return US015_ERR_OCUPADO;
-    static const char *const motivos[] = {
-        "INACTIVO", "ESPERA_SUBIDA", "ESPERA_BAJADA", "OK", "SIN_ECO",
-        "DESBORDE", "SOBRECAPTURA", "PULSO_YA_BAJO", "ORDEN", "ECHO_ALTO",
-        "LISTO", "ERROR_INIT"
-    };
-    taskENTER_CRITICAL();
-    unsigned razon = (unsigned)port_us015_diag.razon;
-    port_us015_pines_t pines = port_us015_leer_pines();
-    *out = (us015_diagnostico_t){
-        .motivo = razon < sizeof(motivos) / sizeof(motivos[0]) ? motivos[razon] : "DESCONOCIDO",
-        .inicio_us = port_us015_diag.inicio_us, .fin_us = port_us015_diag.fin_us,
-        .pulso_us = port_us015_diag.pulso_us, .flags = port_us015_diag.flags,
-        .echo_en_irq = port_us015_diag.echo_en_irq,
-        .echo_ahora = pines.echo,
-        .trig_ahora = pines.trig,
-        .echo_config = pines.echo_cfg,
-        .trig_config = pines.trig_cfg,
-        .remap = pines.remap,
-        .capturas_ok = port_us015_diag.capturas_ok,
-        .desbordes_con_subida = port_us015_diag.desbordes_con_subida,
-        .sin_eco = port_us015_diag.sin_eco,
-        .rechazos_echo_alto = port_us015_diag.rechazos_echo_alto,
-        .duracion_ms = dev->duracion_ms,
-        .rearmes = port_us015_diag.rearmes,
-        .fallos_rearme = port_us015_diag.fallos_rearme
-    };
-    taskEXIT_CRITICAL();
-    xSemaphoreGive(dev->mutex);
-    return US015_OK;
 }

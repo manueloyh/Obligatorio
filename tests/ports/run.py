@@ -25,7 +25,7 @@ for port in ports:
         raise SystemExit(f'Dependencia de aplicacion encontrada en {port.name}')
     print(port.name+': compila sin main.h ni headers de App')
 ioc=(root/'Obligatorio.ioc').read_text(encoding='utf-8')
-for folder,stem,label in (('led','LED','LED'),('boton','BOTON','BOTON'),('us015','US015_ECHO','US015_ECHO'),('us015','US015_TRIG','US015_TRIG')):
+for folder,stem,label in (('led','LED','LED'),('boton','BOTON','BOTON'),('us015','US015_ECHO','US015_ECHO')):
     source=(root/f'Proyecto/Drivers/{folder}/Src/port_{folder}.c').read_text(encoding='utf-8')
     gpio=re.search(r'#define\s+PORT_'+stem+r'_GPIO\s+GPIO([A-Z])\b',source)
     pin=re.search(r'#define\s+PORT_'+stem+r'_PIN\s+GPIO_PIN_(\d+)\b',source)

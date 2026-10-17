@@ -1,5 +1,6 @@
 # ECHO alto antes del disparo y reposo de TRIG
 
+**HISTORICO, SUSTITUIDO:** [sensor simple](15-sensor-simple.md). Se retiraron del firmware los resets RCC y la ampliacion DIAG; consultar el estado vigente antes de aplicar estas instrucciones.
 Fecha: 17/10/2026. Esta revisión continúa el diagnóstico de `13-recuperacion-sensor.md`. El rearme por RCC anterior no resolvió el fallo observado en placa. Las correcciones siguientes cierran defectos verificables del software; su resultado físico queda pendiente de que el usuario cargue y pruebe esta versión.
 
 ## Qué muestra el nuevo registro

@@ -9,6 +9,14 @@ Hay comandos temporales de diagnóstico, acordados con el usuario.
 
 Ver [plan revisado v2](docs/referencias/arquitectura-revisada-v2.pdf), 17/10/2026: propiedad de pines según aclaración de Nacho y propuesta de prioridades para favorecer adquisición. El plan v1 está DEPRECATED. Las prioridades nuevas son propuestas, todavía no aplicadas al firmware.
 
+## Revision vigente del sensor - 17/10/2026
+
+Se simplifico el driver retirando resets RCC y diagnostico serial ampliado.
+Se conservan mutex, cola de captura, timeout y cierre tras errores.
+Ver [explicacion para la defensa y ensayo pendiente](docs/pruebas/15-sensor-simple.md).
+Las etapas 12-14 de diagnostico quedan como historial; ya no se emiten lineas DIAG.
+Esta revision compila y pasa pruebas de software; falta validarla en placa.
+
 ## Estado actual
 
 El 15/10/2026 el usuario confirmó funcionamiento en placa después de corregir

@@ -1,5 +1,6 @@
 # Recuperación del sensor y reproducción - 17/10/2026
 
+**HISTORICO, SUSTITUIDO:** [sensor simple](15-sensor-simple.md). Se retiraron del firmware los resets RCC y la ampliacion DIAG; consultar el estado vigente antes de aplicar estas instrucciones.
 **Revisión posterior:** [ECHO alto y reposo de TRIG](14-echo-alto-y-trig.md). El rearme por todos los errores de la versión anterior no resolvió el fallo; ahora es selectivo y el formato PIN/CNT amplió observación. Este documento conserva la etapa histórica.
 ## Qué está demostrado
 

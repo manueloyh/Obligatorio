@@ -4,9 +4,9 @@ Ejecutan los archivos C reales para ARM con Unicorn. run.py crea un ELF de
 prueba temporal con GCC de CubeIDE; no programa ni accede a la placa. Esta
 carpeta esta fuera de las sourceEntries de CubeIDE. No es parte del firmware.
 
-- test_driver.c: FreeRTOS y ports falsos, 38 comprobaciones de API, errores,
+- test_driver.c: FreeRTOS y ports falsos, 72 comprobaciones de API, errores,
   recuperacion, presupuestos, dato preservado, avisos viejos y wrap de tick.
-- test_port.c: port US015 real con HAL/registros simulados, 57 comprobaciones
+- test_port.c: port US015 real con HAL/registros simulados, 62 comprobaciones
   de inicialización, rechazo ECHO alto, captura, desborde, IRQ tardía,
   recuperación y contadores persistentes.
 
@@ -28,4 +28,4 @@ run.py busca GCC en C:/ST. Si esta instalado en otra ubicacion, usar
 en una carpeta, sin instalar paquetes en el Python global. Estas dependencias
 solo sirven a las pruebas, no a CubeIDE ni al microcontrolador.
 
-UART y sus comprobaciones quedaron fuera de main; se conservan en la rama experimental/uart-tx.
+UART RX/TX esta integrada en main y tiene pruebas separadas en tests/uart. La simplificacion del sensor y las comprobaciones vigentes se explican en docs/pruebas/15-sensor-simple.md.
