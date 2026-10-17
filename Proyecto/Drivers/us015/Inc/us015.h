@@ -22,6 +22,19 @@ typedef struct {
     uint32_t tick;  /* Tick de FreeRTOS al terminar; 1 ms en este proyecto. */
 } us015_medicion_t;
 
+/* Foto de diagnostico de plataforma, sin tipos HAL. motivo apunta a texto
+ * inmutable del driver; es seguro copiarlo en la cola del ensayo. */
+typedef struct {
+    const char *motivo;
+    uint32_t inicio_us, fin_us, pulso_us, flags;
+    uint32_t echo_en_irq, echo_ahora;
+    uint32_t capturas_ok, desbordes_con_subida, sin_eco, rechazos_echo_alto;
+} us015_diagnostico_t;
+/* Solo tarea: foto atomica bajo mutex, sin esperar si otra lectura lo posee.
+ * No inicia, cancela ni modifica mediciones. Salida intacta ante error.
+ * En el ensayo se llama tras leer; no asocia la foto a una lectura concurrente. */
+us015_status_t us015_obtener_diagnostico(us015_t *dev, us015_diagnostico_t *out);
+
 us015_t *us015_instancia(void);
 /* Una vez, antes del scheduler, despues de inicializar GPIO/TIM1/TIM3. */
 us015_status_t us015_init(us015_t *dev);

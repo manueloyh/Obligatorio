@@ -12,6 +12,7 @@ extern volatile app_uart_diag_t app_uart_prueba;
 bool app_prueba_uart_init(void);
 void app_prueba_uart_task(void *argument);
 /* Copia eventos por cola; no lee diagnosticos globales de otras tareas. */
-void app_prueba_uart_sensor(us015_status_t estado, const us015_medicion_t *dato);
+void app_prueba_uart_sensor(us015_status_t estado, const us015_medicion_t *dato,
+                            const us015_diagnostico_t *diagnostico);
 void app_prueba_uart_boton(uint32_t numero);
 #endif

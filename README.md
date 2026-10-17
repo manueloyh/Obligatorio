@@ -117,6 +117,9 @@ override de stm32f103xb.h al regenerar bibliotecas. Detalles en
 
 ## Pruebas y diagnóstico
 
+Diagnóstico serial del sensor agregado el17/10: [guía y significado de DIAG](docs/pruebas/12-diagnostico-serial-sensor.md). Cada intento añade foto del motivo, ECHO y contadores para observar sin pausar. Pendiente validación del usuario en placa.
+
+
 El selector está en Proyecto/App/Inc/app_pruebas_config.h. Mantiene los modos
 LED, SENSOR, LED_SENSOR, BOTON, LED_SENSOR_BOTON, UART y TODO_UART. Las pruebas son tareas de
 aplicación separadas de los drivers; se podrán sustituir por la aplicación final.

@@ -10,6 +10,7 @@ typedef unsigned UBaseType_t;
 #define pdPASS 1
 #define pdMS_TO_TICKS(ms) ((TickType_t)(ms))
 #define tskIDLE_PRIORITY 0U
+#define taskSCHEDULER_NOT_STARTED 1
 #define taskSCHEDULER_RUNNING 2
 #define taskENTER_CRITICAL() ((void)0)
 #define taskEXIT_CRITICAL() ((void)0)

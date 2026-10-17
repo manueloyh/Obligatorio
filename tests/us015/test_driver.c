@@ -7,6 +7,7 @@
 #include "queue.h"
 #include "semphr.h"
 
+volatile port_us015_diag_t port_us015_diag;
 volatile uint32_t test_checks, test_failed_line;
 #define CHECK(x) do { test_checks++; if (!(x) && test_failed_line == 0) \
                          test_failed_line = __LINE__; } while (0)
@@ -42,7 +43,7 @@ SemaphoreHandle_t xSemaphoreCreateBinary(void) { return &sems[nsem++]; }
 BaseType_t xSemaphoreTake(SemaphoreHandle_t h,TickType_t wait) {
     fake_sem_t *s=h;
     if(s->mutex) {
-        if(mutex_denied || s->taken || mutex_delay>=wait) { now+=wait; return pdFALSE; }
+        if(mutex_denied || s->taken || (mutex_delay != 0U && mutex_delay>=wait)) { now+=wait; return pdFALSE; }
         now+=mutex_delay; mutex_delay=0; s->taken=1; return pdTRUE;
     }
     if(s->count) { s->count=0; return pdTRUE; }
@@ -169,5 +170,31 @@ int test_main(void) {
     CHECK(us015_leer(sensor,&result,200)==US015_ERR_SIN_ECO);
     CHECK(now-begin==100 && !sems[0].taken); /* Tick que desborda. */
 
+    us015_diagnostico_t diag = {.inicio_us = 77U};
+    CHECK(us015_obtener_diagnostico(NULL, &diag) == US015_ERR_PARAM);
+    CHECK(us015_obtener_diagnostico(sensor, NULL) == US015_ERR_PARAM);
+    scheduler = taskSCHEDULER_NOT_STARTED;
+    CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_ERR_STATE);
+    CHECK(diag.inicio_us == 77U);
+    scheduler = taskSCHEDULER_RUNNING;
+    mutex_denied = true;
+    CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_ERR_OCUPADO);
+    CHECK(diag.inicio_us == 77U);
+    mutex_denied = false;
+    port_us015_diag.razon = PORT_DIAG_DESBORDE;
+    port_us015_diag.inicio_us = 900U;
+    port_us015_diag.fin_us = 0U;
+    port_us015_diag.echo_en_irq = 1U;
+    port_us015_diag.desbordes_con_subida = 108U;
+    high = false;
+    before = triggers; unsigned cancel_before = cancels;
+    CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_OK);
+    CHECK(diag.motivo[0] == 'D' && diag.inicio_us == 900U);
+    CHECK(diag.fin_us == 0U && diag.echo_en_irq == 1U && diag.echo_ahora == 0U);
+    CHECK(diag.desbordes_con_subida == 108U && !sems[0].taken);
+    CHECK(triggers == before && cancels == cancel_before);
+    port_us015_diag.razon = (port_us015_razon_t)999U;
+    CHECK(us015_obtener_diagnostico(sensor, &diag) == US015_OK);
+    CHECK(diag.motivo[0] == 'D'); /* DESCONOCIDO sin acceso fuera del arreglo. */
     return test_failed_line != 0;
 }

@@ -64,7 +64,10 @@ void app_prueba_sensor_task(void *argument)
             /* Conserva el ultimo dato valido; no publica cero como distancia. */
         }
 #if APP_PRUEBA_CON_UART
-        app_prueba_uart_sensor(estado, estado == US015_OK ? &dato : NULL);
+        us015_diagnostico_t diagnostico;
+        bool tiene_diagnostico = us015_obtener_diagnostico(s_sensor, &diagnostico) == US015_OK;
+        app_prueba_uart_sensor(estado, estado == US015_OK ? &dato : NULL,
+                               tiene_diagnostico ? &diagnostico : NULL);
 #endif
         error_anterior = estado != US015_OK;
         app_sensor_prueba.pila_libre_min_palabras = uxTaskGetStackHighWaterMark(NULL);

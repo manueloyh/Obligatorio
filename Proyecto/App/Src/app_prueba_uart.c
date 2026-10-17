@@ -12,6 +12,8 @@ typedef struct {
     uint32_t numero;
     us015_status_t estado;
     us015_medicion_t dato;
+    bool tiene_diagnostico;
+    us015_diagnostico_t diagnostico;
 } evento_t;
 static QueueHandle_t s_eventos;
 static uart_driver_t *s_uart;
@@ -46,10 +48,15 @@ static void publicar(const evento_t *evento)
         taskEXIT_CRITICAL();
     }
 }
-void app_prueba_uart_sensor(us015_status_t estado, const us015_medicion_t *dato)
+void app_prueba_uart_sensor(us015_status_t estado, const us015_medicion_t *dato,
+                            const us015_diagnostico_t *diagnostico)
 {
     evento_t evento = {.estado = estado};
     if (estado == US015_OK && dato) evento.dato = *dato;
+    if (diagnostico) {
+        evento.tiene_diagnostico = true;
+        evento.diagnostico = *diagnostico;
+    }
     publicar(&evento);
 }
 void app_prueba_uart_boton(uint32_t numero)
@@ -119,6 +126,24 @@ void app_prueba_uart_task(void *argument)
                 } else (void)snprintf(texto, sizeof(texto), "TEST SENSOR ERROR %s\r\n", nombre_sensor(evento.estado));
             }
             enviar(texto);
+            if (!evento.boton && evento.tiene_diagnostico) {
+                const us015_diagnostico_t *d = &evento.diagnostico;
+                int n = snprintf(texto, sizeof(texto),
+                    "DIAG ECO r=%s sub=%lu baj=%lu us=%lu\r\n", d->motivo,
+                    (unsigned long)d->inicio_us, (unsigned long)d->fin_us,
+                    (unsigned long)d->pulso_us);
+                if (n > 0 && (size_t)n < sizeof(texto)) enviar(texto);
+                n = snprintf(texto, sizeof(texto),
+                    "DIAG PIN irq=%lu ahora=%lu flags=0x%lx\r\n",
+                    (unsigned long)d->echo_en_irq, (unsigned long)d->echo_ahora,
+                    (unsigned long)d->flags);
+                if (n > 0 && (size_t)n < sizeof(texto)) enviar(texto);
+                n = snprintf(texto, sizeof(texto),
+                    "DIAG CNT ok=%lu desb=%lu sin=%lu alto=%lu\r\n",
+                    (unsigned long)d->capturas_ok, (unsigned long)d->desbordes_con_subida,
+                    (unsigned long)d->sin_eco, (unsigned long)d->rechazos_echo_alto);
+                if (n > 0 && (size_t)n < sizeof(texto)) enviar(texto);
+            }
         }
         app_uart_prueba.pila_libre_min_palabras = uxTaskGetStackHighWaterMark(NULL);
         app_uart_prueba.heap_libre_min_bytes = (uint32_t)xPortGetMinimumEverFreeHeapSize();

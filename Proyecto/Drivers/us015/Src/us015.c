@@ -134,3 +134,33 @@ void us015_fin_desde_isr(const port_eco_t *eco)
         (void)xQueueSendFromISR(s_sensor.eco, eco, &despertar);
     portYIELD_FROM_ISR(despertar);
 }
+
+/* Interfaz explicita de observacion: App no depende del header del port. */
+us015_status_t us015_obtener_diagnostico(us015_t *dev, us015_diagnostico_t *out)
+{
+    if (dev != &s_sensor || out == NULL) return US015_ERR_PARAM;
+    if (!dev->listo || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+        return US015_ERR_STATE;
+    if (xSemaphoreTake(dev->mutex, 0U) != pdTRUE) return US015_ERR_OCUPADO;
+    static const char *const motivos[] = {
+        "INACTIVO", "ESPERA_SUBIDA", "ESPERA_BAJADA", "OK", "SIN_ECO",
+        "DESBORDE", "SOBRECAPTURA", "PULSO_YA_BAJO", "ORDEN", "ECHO_ALTO",
+        "LISTO", "ERROR_INIT"
+    };
+    taskENTER_CRITICAL();
+    unsigned razon = (unsigned)port_us015_diag.razon;
+    *out = (us015_diagnostico_t){
+        .motivo = razon < sizeof(motivos) / sizeof(motivos[0]) ? motivos[razon] : "DESCONOCIDO",
+        .inicio_us = port_us015_diag.inicio_us, .fin_us = port_us015_diag.fin_us,
+        .pulso_us = port_us015_diag.pulso_us, .flags = port_us015_diag.flags,
+        .echo_en_irq = port_us015_diag.echo_en_irq,
+        .echo_ahora = port_us015_echo_alto() ? 1U : 0U,
+        .capturas_ok = port_us015_diag.capturas_ok,
+        .desbordes_con_subida = port_us015_diag.desbordes_con_subida,
+        .sin_eco = port_us015_diag.sin_eco,
+        .rechazos_echo_alto = port_us015_diag.rechazos_echo_alto
+    };
+    taskEXIT_CRITICAL();
+    xSemaphoreGive(dev->mutex);
+    return US015_OK;
+}
