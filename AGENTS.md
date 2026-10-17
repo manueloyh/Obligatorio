@@ -2,6 +2,14 @@
 
 Leer primero el bloque «Estado vigente» de CONTINUAR.md y SINCRONIZAR.md. El historial de abajo contiene etapas ya sustituidas.
 
+## Revisión docente vigente del plan - 17/10/2026
+
+Leer docs/referencias/arquitectura-revisada-v2.pdf. arquitectura-base.pdf está DEPRECATED y el original se conserva en docs/referencias/historico/.
+
+La aclaración aportada por Nacho permite que IOC/CubeMX administre los pines UART en main.h y que LED/otros dispositivos tengan macros privados en port.c. No imponer una prohibición universal de main.h a todos los ports; los headers públicos y la aplicación siguen sin operar hardware mediante HAL. Actualmente UART ya usa sus macros en MSP generado y no necesita main.h en su port. Las instrucciones históricas sobre prohibir main.h en los cuatro ports describen el pedido anterior, no esta regla docente actualizada. Si se cambia esa dependencia, revisar tests/ports/run.py por módulo.
+
+Prioridades documentadas como PROPUESTA, todavía NO aplicadas: ensayo sensor3, UARTTX2, pruebaUART2, LED1 y botón1; aplicación final Periódica/Botón que adquiere3, Control/RX/TX2, LED1. IRQ sensor5; evaluar UART/EXTI6 en una etapa independiente, respetando NVIC3bits y límite FromISR5. No poner ISR que llama FreeRTOS en0..4. No cambiar firmware solo por leer el plan.
+
 ## Forma de trabajo
 
 Trabajar en español, por etapas pequeñas, explicando quién ejecuta, qué espera y qué información entrega cada módulo. El equipo quiere comprender el código para defenderlo. No implementar todo de una sola vez. Las consignas son referencia académica; las solicitudes actuales del usuario determinan el trabajo autorizado.

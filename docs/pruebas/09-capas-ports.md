@@ -1,5 +1,7 @@
 # Ports sin dependencia de main.h
 
+**Aclaración docente del 17/10/2026:** este documento conserva la refactorización y prueba histórica. La regla actual admite que IOC/main.h administre pines UART; LED y otros dispositivos pueden tener macros privados en port.c. El port UART actual no necesita incluir main.h porque MSP ya usa sus macros. La prohibición universal del test actual no es una exigencia docente; revisar su alcance si una adaptación UART necesita macros generados. Ver ../referencias/arquitectura-revisada-v2.pdf. No se cambió código en esta revisión.
+
 **Actualización 15/10/2026:** el usuario confirmó funcionamiento en placa tras
 corregir el perfil OpenOCD. RX UART desde Arduino Uno/monitor serial queda
 pendiente para el16/10. Ver [cierre de etapa](11-cierre-15-oct.md). Las menciones

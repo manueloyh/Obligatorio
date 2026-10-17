@@ -5,6 +5,10 @@ con FreeRTOS. La aplicación final de control por rangos,
 lectura adicional por botón y protocolo UART final todavía no está integrada.
 Hay comandos temporales de diagnóstico, acordados con el usuario.
 
+## Plan vigente
+
+Ver [plan revisado v2](docs/referencias/arquitectura-revisada-v2.pdf), 17/10/2026: propiedad de pines según aclaración de Nacho y propuesta de prioridades para favorecer adquisición. El plan v1 está DEPRECATED. Las prioridades nuevas son propuestas, todavía no aplicadas al firmware.
+
 ## Estado actual
 
 El 15/10/2026 el usuario confirmó funcionamiento en placa después de corregir
@@ -155,7 +159,7 @@ Se versionan fuentes, bibliotecas, configuración de proyecto, .ioc y guías;
 Debug/, Release/, sesiones y cachés personales quedan locales.
 
 - docs/referencias/consigna.docx: letra original.
-- docs/referencias/arquitectura-base.pdf: plan; el pinout vigente es el de arriba.
+- docs/referencias/arquitectura-revisada-v2.pdf: plan vigente; arquitectura-base.pdf es histórico DEPRECATED.
 - docs/referencias/guia-openocd.pdf: procedimiento docente.
 - AGENTS.md: contexto y reglas de trabajo para Codex.
 

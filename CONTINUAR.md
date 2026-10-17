@@ -15,6 +15,12 @@ Antes de editar en otra PC: guardar/subir los cambios de la PC anterior, luego p
 - Captura actual: app_uart_prueba errores_linea=15015, fallos_envio=11460, comandos_ok=0; heap mínimo e inicial 2232 bytes. Pendiente capturar uart_diag. No atribuir causa a prioridad ni a hardware sin datos.
 - Contexto anterior: UART devolvió PONG y ESTADO en la otra PC, pero hubo ERR PERDIDA_RX y ERR COMANDO. Sensor logró 109 mm/639 us y predominaban RANGO, algunos SIN_ECO.
 
+## Revisión documental del plan - 17/10/2026
+
+Se creó docs/referencias/arquitectura-revisada-v2.pdf (7páginas), con fuente Markdown. El PDF base quedó marcado DEPRECATED y su original se conserva en historico/. Se incorporó la aclaración de Nacho: IOC/main.h administra pines UART; macros privados en port.c permitidos para LED/otros módulos. UART ya usa main.h desde MSP generado; no requiere cambio de código por esta aclaración.
+
+El plan propone priorizar adquisición del sensor: tarea ensayo3, UARTTX2, pruebaUART2, LED/botón ensayo1. Para integración final Periódica y Botón que adquiere3; Control/RX/TX2, LED1. Separadamente evaluar sensorIRQ5 y UART/EXTI6, respetando el límite FromISR5 y NVIC3bits. Son propuestas pendientes de aplicar/medir; el firmware sigue sensor1/UARTTX2/resto1 e IRQ5. No se cambió firmware ni se operó la placa en la revisión. Se debe diagnosticar UART con contadores antes de atribuir pérdidas a prioridades.
+
 ## Próximo paso
 
 Con ambas placas alimentadas y firmware corriendo, enviar comandos cortos de a uno. Tras 15 segundos sin pausas, pausar una vez y registrar uart_diag (bytes_rx, descartados_rx, errores_rx, fallos_rearme_rx, cola_llena, fallos_tx, enviadas) y app_uart_prueba. Comparar acumulados entre intervalos. Revisar también mensajes de overflow del puente. Para sensor: port_us015_diag razon, pulso_us, echo_en_irq, capturas_ok y desbordes_con_subida. Las pausas pueden alterar una medición.
