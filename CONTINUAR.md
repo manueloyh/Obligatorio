@@ -31,6 +31,14 @@ El usuario cargó338a302: desbordes repetidos sin pausas con sub901..902/fin0/ir
 
 Ver docs/pruebas/13-recuperacion-sensor.md para análisis, reproducción y límites. Pruebas driver67/port75; build0/0,text40196/data192/bss15784; siete modos Werror y capas pasaron. Pendiente cargar y comparar20intentos de base, abrir/cerrar5veces y recuperar con objetivo plano perpendicular20..50cm sin pausas. Si sigueDESBORDE conms≈66/irq1/ahora1 yrear aumenta, examinar señal real/alimentación; no declarar módulo defectuoso sin instrumentación.
 
+## Resultado en placa del rearme y siguiente aislamiento - 17/10/2026
+
+El usuario probó770541f: DESBORDE sub901, fin0, irq1/ahora1, ms66..67, ok fijo2, desb7->8 y rear6->7. El rearme NO resolvió el fallo físico. La duración es compatible con la ventana65,536ms; no explica el fallo como overflow prematuro. No seguir cambiando prioridades o reiniciando timers sin nueva evidencia.
+
+Desconectó solo ST-Link. El ESP siguió encendido; con UART conectada puede quedar alimentación parásita de STM32, ya observada en el contexto anterior. Si los5V del sensor siguen delST-Link, se cortó esa fuente, pero falta confirmar apagado total. Probar sin ambosUSB y otras fuentes, luego arrancar con objeto perpendicular20..50cm. No afirmar que la alimentación parásita sea la causa.
+
+Se preparó tools/esp8266/prueba_us015_esp, ensayo separado NodeMCU con D1TRIG y D2ECHO a través del mismo divisor, STM32 desconectada de esas señales y sin puenteUART. pulseIn250ms para identificar pulsos largos fuera de la ventanaSTM32. Core3.1.2/nodemcuv2: compilación exitosa (RAM28384, IRAM60375, flash238464). No se cargó en la placa. LEEME explica apagado, recableado y cómo restaurar el puente. No cargar automáticamente: el usuario hace hardware/interfaces.
+
 ## Próximo paso
 
 Cargar el ELF nuevo, reanudar y copiar grupos DIAG de al menos10intentos sin pausas ni slider. Después, si hace falta, seguir con los contadores UART indicados abajo.
