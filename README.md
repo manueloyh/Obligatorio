@@ -8,8 +8,10 @@ Hay comandos temporales de diagnóstico, acordados con el usuario.
 ## Estado actual
 
 El 15/10/2026 el usuario confirmó funcionamiento en placa después de corregir
-el perfil de depuración. La recepción UART desde Arduino Uno queda pendiente
-para el 16/10/2026. Ver [cierre y próximos pasos](docs/pruebas/11-cierre-15-oct.md).
+el perfil de depuración. La recepción UART externa sigue pendiente. El 16/10/2026 se eligió un
+NodeMCU ESP8266 Amica como puente desde la PC y se preparó su sketch, compilado
+para NodeMCU 1.0. Ver [puente y prueba UART](tools/esp8266/README.md) y el
+[cierre anterior](docs/pruebas/11-cierre-15-oct.md).
 
 El modo predeterminado APP_PRUEBA_TODO_UART ejecuta cuatro ensayos:
 
@@ -36,9 +38,14 @@ UART se retomó por pedido del usuario tras explicar su funcionamiento.
 La versión TX anterior permanece en experimental/uart-tx; ahora se añade RX,
 recuperación y comandos temporales separados de los drivers. Ver
 [ensayo serial y comandos temporales](docs/pruebas/07-uart-rx-tx.md).
-Se usará el monitor serial de la PC mediante un Arduino Uno que actúe como
-puente hacia la STM32. El código de Arduino y la prueba física de recepción
-UART todavía están pendientes. El ST-Link/V2 común no transporta UART por SWD.
+Se usará el monitor serial de la PC mediante un NodeMCU ESP8266 Amica,
+elegido el 16/10 en lugar del Arduino Uno. El sketch externo está en
+tools/esp8266/puente_uart: USB115200 y SoftwareSerial9600/8N1, D5RX<-PA2TX,
+D6TX->PA3RX, GND común. El soporte ESP8266 3.1.2 quedó instalado en esta PC
+y el sketch compiló sin errores ni warnings. Al preparar la prueba Windows
+no mostraba aún el dispositivo USB ni COM: no se confirmó el controlador ni
+se cargó el ESP. La prueba física UART sigue pendiente. El ST-Link/V2 común
+no transporta UART por SWD.
 La confirmación del funcionamiento en placa no valida el intercambio serial.
 
 ## Hardware
@@ -153,8 +160,8 @@ Debug/, Release/, sesiones y cachés personales quedan locales.
 - AGENTS.md: contexto y reglas de trabajo para Codex.
 
 Pendientes: unir eventos de botón a adquisiciones, Control/LED por rangos,
-definir el protocolo final junto con el equipo y validar RX UART con el Arduino Uno
-y su monitor serial. La recomendación de priorizar sensor todavía no se aplicó:
+definir el protocolo final junto con el equipo y validar RX/TX UART con el
+NodeMCU ESP8266 y el monitor serial de la PC. La recomendación de priorizar sensor todavía no se aplicó:
 sensor1, UART TX2 y demás ensayos1.
 Codex asistió en implementación, integración, documentación y pruebas de software;
 las confirmaciones físicas indicadas corresponden al usuario.

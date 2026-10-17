@@ -33,3 +33,6 @@ __pycache__/
 
 # Preferencias locales de la vista de registros
 /.settings/com.st.stm32cube.ide.mcu.sfrview.prefs
+
+# Caché del detector de includes/compiler de cada PC
+/.settings/language.settings.xml

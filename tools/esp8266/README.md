@@ -1,0 +1,96 @@
+# Puente serial NodeMCU ESP8266 Amica
+
+PC/monitor serial <-> USB del NodeMCU <-> SoftwareSerial <-> USART2 de STM32.
+El firmware STM32 no cambia. Este sketch es una herramienta externa de prueba;
+no es un driver de la STM32 ni interpreta sus comandos. No usa Wi-Fi.
+
+## Conexiones
+
+| NodeMCU | STM32 Blue Pill |
+| --- | --- |
+| D6 / GPIO12, TX por software | PA3, RX USART2 |
+| D5 / GPIO14, RX por software | PA2, TX USART2 |
+| GND | GND |
+
+Usar las etiquetas D5/D6 de la placa: D5 no es GPIO5.
+NodeMCU por USB, STM32 con su alimentacion actual. No unir 5V/3V3 entre placas.
+Estas señales son de 3,3 V; no aplicar TX de 5 V al NodeMCU.
+
+## Preparacion en Arduino IDE
+
+1. Instalar el controlador USB que corresponda al chip realmente detectado.
+   Un NodeMCU Amica suele llevar CP2102, pero confirmar el ID de Windows.
+   CP210x: VID_10C4/PID_EA60. CH340 suele ser VID_1A86/PID_7523.
+   Si el dispositivo aparece correctamente en Puertos (COM y LPT), no hace
+   falta reinstalar su controlador. Si no aparece ningun dispositivo USB al
+   enchufarlo, comprobar cable de datos y puerto antes de atribuirlo al driver.
+2. Preferencias -> URLs adicionales del gestor de placas:
+   https://arduino.esp8266.com/stable/package_esp8266com_index.json
+3. Gestor de placas: instalar **esp8266 by ESP8266 Community**. Version usada
+   para esta preparacion: **3.1.2**. El paquete esp32 no sirve para ESP8266.
+   SoftwareSerial viene incluido; no instalar otra copia de esa biblioteca.
+4. Seleccionar **NodeMCU 1.0 (ESP-12E Module)**, CPU80MHz, Upload Speed115200
+   y el puerto COM del NodeMCU.
+5. Abrir puente_uart/puente_uart.ino. Verificar y luego Subir al ESP8266.
+   Esta carga reemplaza el programa anterior del ESP; no programa la STM32.
+6. Abrir Monitor serial: **115200 baudios**, final de linea **Nueva linea**.
+   El enlace ESP-STM32 permanece a **9600/8N1**. Son dos enlaces diferentes.
+   Al reiniciar ESP aparece [ESP] LISTO; no implica respuesta de la STM32.
+   El ROM del ESP puede imprimir caracteres ilegibles al arrancar por usar
+   otra velocidad; evaluar las lineas posteriores de este sketch.
+
+## Ensayo del puente sin STM32 (opcional para aislar cableado)
+
+Desconectar D5/D6 de PA2/PA3 y unir temporalmente D6 con D5 en el NodeMCU.
+Enviar PING con Nueva linea: debe volver **PING**, no PONG. Esto comprueba
+USB y el lazo SoftwareSerial local; no valida firmware ni UART de la STM32.
+Quitar ese puente y restaurar la tabla antes del ensayo integrado.
+
+## Ensayo con STM32
+
+La STM32 debe estar ejecutando (Running/F8), con el firmware main vigente
+y modo APP_PRUEBA_TODO_UART o APP_PRUEBA_UART. No pausar mientras se evalua
+la recepcion: la CPU pausada no consume bytes ni ejecuta tareas.
+
+Enviar una linea por vez, esperar respuesta, usar mayusculas y texto ASCII:
+
+| Enviar desde monitor | Respuesta esperada de STM32 |
+| --- | --- |
+| PING | PONG |
+| ECO hola | ECO hola |
+| CONFIG 42 | OK CONFIG 42 |
+| ESTADO | ESTADO cfg=42 sensor=... mm=... valida=... tiene=... |
+| CONFIG 101 | ERR CONFIG |
+| ESTADO despues de CONFIG 101 | Sigue cfg=42 |
+| CUALQUIERA | ERR COMANDO |
+
+Con TODO_UART tambien deben llegar eventos TEST MEDICION/TEST SENSOR ERROR
+cada unos3s y TEST BOTON al pulsar, intercalados con las respuestas. El LED
+mantiene su patron de ensayo y el boton sigue contando: no controla el sensor.
+CONFIG es solo una variable temporal en RAM; no cambia rangos ni periodos.
+No hace falta reiniciar STM32 para recibir PONG; el banner inicial de STM32
+puede haberse enviado antes de abrir el monitor y por eso no verse.
+
+Prueba combinada: enviar PING mientras llegan mediciones, mover un objeto,
+pulsar el boton y abrir/cerrar slider. Verificar que siguen llegando respuestas
+y que el sensor informa fallos/recupera al restaurar ECHO. Un error de sensor
+no demuestra falla UART. No pegar archivos ni rafagas largas en este puente:
+USB es mas rapido que9600 y los buffers son finitos, sin control de flujo.
+
+Si solo aparece [ESP] LISTO, comprobar Running de STM32, GND comun y TX/RX.
+Si el lazo local funciona pero no PONG, revisar el extremo STM32 y su modo.
+Si falta fin de linea, STM32 no ejecuta la orden y puede informar ERR INCOMPLETA.
+Si aparece [ESP] ERROR: perdida en RX, hubo desborde del puente; ese ensayo
+no valida estabilidad del driver STM32. No se promete transporte sin perdidas
+con SoftwareSerial: validar bajo la carga real de nuestros mensajes.
+
+## Alcance y fuentes
+
+Compilar solo valida la integracion de bibliotecas y la placa seleccionada;
+la prueba fisica de USB, D5/D6 y comandos queda a cargo del montaje.
+No se implementa el protocolo final del equipo ni se modifica la aplicacion STM32.
+
+- Instalacion oficial: https://arduino-esp8266.readthedocs.io/en/latest/installing.html
+- UART del ESP8266: https://arduino-esp8266.readthedocs.io/en/latest/reference.html#serial
+- Biblioteca incluida: https://github.com/plerup/espsoftwareserial
+- CP210x oficial: https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers

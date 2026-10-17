@@ -1,0 +1,265 @@
+# Estado vigente — 17/10/2026, migración y sincronización
+
+Leer este bloque antes del historial de abajo y de estados antiguos en AGENTS/README.
+
+## Carpeta y Git
+
+Repositorio: https://github.com/manueloyh/Obligatorio, rama main. Esta PC usa C:/Users/manuo/Downloads/Continuar-Embebidos/Continuar-Embebidos/proyectos/Obligatorio, abierta en CubeIDE. VS Code y Codex deben editar esa misma carpeta. Ya tiene historial Git completo. Ver SINCRONIZAR.md.
+Antes de editar en otra PC: guardar/subir los cambios de la PC anterior, luego pull --ff-only en la siguiente. No sustituir archivos con otro ZIP. El chat no se sincroniza: actualizar este documento al cerrar una etapa. No flashear ni controlar interfaces sin pedido explícito.
+
+## Evidencia actual
+
+- Se comparó con main 35a8314: los fuentes STM32 coinciden normalizando saltos de línea. El paquete local agrega puente ESP8266 y contexto posterior.
+- CubeIDE del usuario compiló: 0 errores/0 warnings, text 38872, data 192, bss 15776. GDB/OpenOCD funcionan al arrancar el servidor externo primero, 127.0.0.1:3333.
+- Las pausas en vPortEnterCritical y HAL_UART_IRQHandler eran SIGINT. El usuario confirmó que el programa funcionaba. xPSR & 0x1ff=0 y uxCriticalNesting=1: no evidencia de assert fallido. No cambiar FreeRTOS por esa captura.
+- Captura actual: app_uart_prueba errores_linea=15015, fallos_envio=11460, comandos_ok=0; heap mínimo e inicial 2232 bytes. Pendiente capturar uart_diag. No atribuir causa a prioridad ni a hardware sin datos.
+- Contexto anterior: UART devolvió PONG y ESTADO en la otra PC, pero hubo ERR PERDIDA_RX y ERR COMANDO. Sensor logró 109 mm/639 us y predominaban RANGO, algunos SIN_ECO.
+
+## Próximo paso
+
+Con ambas placas alimentadas y firmware corriendo, enviar comandos cortos de a uno. Tras 15 segundos sin pausas, pausar una vez y registrar uart_diag (bytes_rx, descartados_rx, errores_rx, fallos_rearme_rx, cola_llena, fallos_tx, enviadas) y app_uart_prueba. Comparar acumulados entre intervalos. Revisar también mensajes de overflow del puente. Para sensor: port_us015_diag razon, pulso_us, echo_en_irq, capturas_ok y desbordes_con_subida. Las pausas pueden alterar una medición.
+
+## Herramientas de esta PC
+
+CubeIDE 1.19.0 instalado. Arduino IDE instalado; ESP8266 Community 3.1.2 y bibliotecas incluidas ESP8266WiFi/SoftwareSerial instaladas en la carpeta real Arduino15. NodeMCU 1.0 (ESP-12E Module), USB115200, enlace STM32 9600/8N1, D5RX <- PA2TX y D6TX -> PA3RX, GND común. Driver CP2102 detectado ausente (código28); paquete firmado preparado fuera del repo, se pidió instalación como administrador; falta confirmar resultado y COM. COM3/COM4 detectados eran Bluetooth. Compilar desde la sesión de Codex falló al arrancar ejecutables con Illegal System DLL Relocation; el build normal del usuario en CubeIDE sí pasó. No es un fallo demostrado del firmware.
+
+## Cambios de esta sesión
+
+Se vinculó la carpeta activa con Git, se agregó el puente ESP8266 ya existente y documentación para continuar/sincronizar. No se modificó lógica STM32 ni se ejecutó hardware desde el agente. El usuario controla CubeIDE y pruebas físicas. Prácticos (Practica2) son otro proyecto y no pertenecen a este repositorio.
+
+---
+# Historial recuperado de la otra PC
+
+# Analizar plan del obligatorio
+
+Resumen de los últimos cinco turnos recuperados. No es el historial completo.
+Las rutas y puertos COM corresponden a la PC original y deben verificarse en la nueva.
+Los archivos del proyecto se incluyen en este paquete; no asumir que GitHub contiene los cambios locales.
+
+## Usuario
+
+ahora si proba de vuelta
+
+
+## Respuesta
+
+**Ahora sí: aparece en COM3**, como **Silicon Labs CP210x**, con estado **OK**. El controlador funciona; no hace falta instalar otro.
+
+En Arduino IDE:
+
+1. Abrí el [sketch del puente](/C:/Users/Administrator/STM32CubeIDE/workspace_1.19.0/Obligatorio/tools/esp8266/puente_uart/puente_uart.ino).
+2. Seleccioná **NodeMCU 1.0 (ESP-12E Module)** y **COM3**.
+3. Pulsá **Subir**.
+4. Abrí el monitor serial a **115200**, con **Nueva línea**.
+5. Con la STM32 corriendo, enviá `PING`: debería responder `PONG`.
+
+Solo comprobé la conexión USB; todavía no cargué el programa.
+
+## Usuario
+
+es posible qu emi stm este energizada por la señal de la stm? ya que el led titila tenuemente y no entiendo de donde le entra voltaje
+
+
+## Respuesta
+
+**Sí. Si te referís a que la STM32 se está alimentando desde una señal del ESP, es posible.** Se llama *alimentación parásita*: entra corriente por un pin de señal y puede alcanzar para encender tenuemente un LED o producir un funcionamiento inestable. ST describe este fenómeno en su [guía de GPIO](https://www.st.com/resource/en/application_note/dm00315319-stm32-gpio-configuration-for-hardware-settings-and-low-power-consumption-stmicroelectronics.pdf).
+
+En nuestro montaje, **D6 del ESP → PA3 de la STM32** es un camino posible: TX normalmente permanece alto cuando no transmite. Todavía no podemos asegurar que sea el origen.
+
+Para comprobarlo:
+
+1. Apagá ambas placas.
+2. Desconectá los dos cables UART: **D6–PA3 y D5–PA2**.
+3. Encendé únicamente el ESP y observá si desaparece el brillo de la STM32.
+
+Si desaparece, apunta a alimentación a través de esas señales. Si sigue, habrá que revisar otros caminos, como ST-Link o ECHO del sensor.
+
+**Para probar UART, mantené ambas placas correctamente alimentadas y GND común.** La conexión de señales entre placas a 3,3 V es compatible cuando ambas tienen alimentación; no debemos usar esas señales para alimentar una placa apagada.
+
+## Usuario
+
+tengo ambas cosas corriendo. el boton anda, el led tambien. el us no. me da error de desborde y no deberia. como checkeo el uart? da error de rango y desborde el us015.
+
+
+## Respuesta
+
+**Podés probar la UART aunque el US-015 esté fallando.**
+
+En el monitor serial de Arduino:
+
+1. Seleccioná **COM3**, **115200 baudios** y **Nueva línea**.
+2. Dejá la STM32 en **Running**, sin pausarla.
+3. Enviá estas órdenes, una por vez:
+
+   | Enviás | Respuesta esperada |
+   |---|---|
+   | `PING` | `PONG` |
+   | `ECO hola` | `ECO hola` |
+   | `ESTADO` | `ESTADO cfg=... sensor=... mm=...` |
+
+**Si recibís `PONG`, comprobamos que el comando llegó a la STM32 y su respuesta volvió a la PC.** Si aparecen mensajes `TEST SENSOR ERROR RANGO`, también está funcionando la transmisión desde la STM32, aunque todavía falta comprobar RX con `PING`.
+
+Respecto al sensor, revisé el código: **`PORT_DIAG_DESBORDE` significa que registró una subida de ECHO, pero llegó al desborde del timer sin completar la captura de bajada**. A la configuración prevista ocurre aproximadamente a los **65,5 ms desde iniciar la captura**. El driver traduce ese resultado a `US015_ERR_RANGO`; pueden ser dos representaciones del mismo fallo. **No demuestra por sí solo que el objeto esté demasiado lejos.**
+
+Para revisar eso:
+
+- Comprobá alimentación del sensor a **5 V**, GND común y slider cerrado. El LED y el botón funcionando no confirman la alimentación del sensor.
+- Poné un objeto plano enfrente, a unos **20–50 cm**, y dejá correr **15 segundos sin pausar**.
+- Observá si llegan mediciones o errores por el monitor.
+
+**Primero mandá `PING` y copiame qué aparece.** Si responde, podemos seguir viendo los errores del sensor por serial sin alterar la medición al pausar.
+
+## Usuario
+
+podes ver el serial monitor? aca te dejo sino TEST SENSOR ERROR RANGO
+ERR PERDIDA_RX
+TEST SENSOR ERROR RANGO
+PONG
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+PONG
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+ERR COMANDO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+ESTADO cfg=0 sensor=7 mm=0 valida=0 tiene=0
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST MEDICION n=45 mm=109 us=639
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+TEST SENSOR ERROR RANGO
+
+
+a veces se pierde el comando pero sino anda bien. lo que sino entiendo es lo del sensor
+13:29:36.810 -> TEST SENSOR ERROR RANGO
+
+
+ SENSOR ERROR RANGO
+13:31:01.347 -> TEST SENSOR ERROR RANGO
+13:31:04.365 -> TEST SENSOR ERROR SIN_ECO
+13:31:07.378 -> TEST SENSOR ERROR SIN_ECO
+13:31:10.417 -> TEST SENSOR ERROR SIN_ECO
+13:31:13.437 -> TEST SENSOR ERROR SIN_ECO
+13:31:16.444 -> TEST SENSOR ERROR NSOR ERROR RANGO
+13:28:51.532 -> TEST SENSOR ERROR RANGO
+13:28:54.565 -> TEST SENSOR ERROR RANGO
+13:28:57.558 -> TEST SENSOR ERROR RANGO
+13:29:00.506 -> TEST MEDICION n=45 mm=109 us=639
+13:29:03.594 -> TEST SENSOR ERROR RANGO
+13:29:06.612 -> TEST SENSOR ERROR RAN
+13:29:39.818 -> TEST SENSOR ERROR RANGO
+13:29:42.882 -> TEST SENSOR ERROR RANGO
+13:29:45.878 -> TEST SENSOR ERROR RANGO
+13:29:48.895 -> TEST SENSOR ERROR RANGO
+13:29:51.899 -> TEST SENSOR ERROR RANGO
+13:29:54.911 -> TEST SENSOR ERROR RANGO
+13:29:57.943 -> TEST SENSOR ERROR RANGO
+13:30:00.961 -> TEST SENSOR ERROR RANGO
+13:30:04.008 -> TEST SENSOR ERROR RANGO
+13:30:07.019 -> TEST SENSOR ERROR RANGO
+13:30:10.022 -> TEST SENSOR ERROR RANGO
+13:30:13.027 -> TEST SENSOR ERROR RANGO
+13:30:16.051 -> TEST SENSOR ERROR RANGO
+13:30:19.100 -> TEST SENSOR ERROR RANGO
+13:30:22.136 -> TEST SENSOR ERROR RANGO
+
+
+## Respuesta
+
+Para distinguir la causa de RANGO: dejá correr 15 segundos sin pausar, luego pausá una sola vez y copiá/expandí estos dos objetos en Expressions: `port_us015_diag` y `uart_diag`. Necesito especialmente `razon`, `pulso_us`, `echo_en_irq`, `capturas_ok`, `desbordes_con_subida`, `descartados_rx` y `errores_rx`.
+
+## Respuesta
+
+Veo el texto que pegaste, **no el monitor en vivo**. La UART ya comunica en ambos sentidos: llegaron `PING`, `PONG` y `ESTADO`. Pero las pérdidas siguen pendientes de resolver.
+
+El sensor **sí logró una medición**:
+
+```text
+TEST MEDICION n=45 mm=109 us=639
+```
+
+Eso confirma que al menos una captura terminó correctamente; no demuestra que el funcionamiento sea estable.
+
+Revisé el código y encontré que **`RANGO` agrupa dos situaciones diferentes**:
+
+- Se capturó un pulso completo, pero la distancia calculada quedó fuera de **20–4000 mm**, los límites de nuestro driver.
+- Se registró la subida de ECHO, pero llegó el desborde del timer sin completar la captura de bajada.
+
+Por eso, **el mensaje serial actual no alcanza para identificar cuál está ocurriendo**. `SIN_ECO`, en cambio, indica que no se registró una subida durante la espera.
+
+Para distinguirlo, dejá correr unos 15 segundos sin pausar y después pausá una sola vez. En **Expressions**, agregá y expandí estos dos objetos:
+
+- `port_us015_diag`
+- `uart_diag`
+
+Copiame sus campos o mandame una captura. Especialmente necesitamos:
+
+- **`desbordes_con_subida`, `razon`, `pulso_us`, `echo_en_irq`**: permiten distinguir un pulso demasiado largo de una bajada que no se capturó.
+- **`descartados_rx` y `errores_rx`**: distinguen pérdidas por cola llena de errores reportados por la UART.
+
+**No cambié código todavía.** Con esos datos podremos decidir si corresponde corregir la captura o revisar alimentación/señal, sin atribuirlo de entrada al sensor físico ni a la prioridad de las tareas.
+
+## Usuario
+
+<send_user_message_question_reply>
+[{"questionItemId":"[\"request_user_input_async\",\"call_41b91ea61de04192ad5e2d8dc4d39c3d\",0]","question":"Para distinguir la causa de RANGO: dejá correr 15 segundos sin pausar, luego pausá una sola vez y copiá/expandí estos dos objetos en Expressions: `port_us015_diag` y `uart_diag`. Necesito especialmente `razon`, `pulso_us`, `echo_en_irq`, `capturas_ok`, `desbordes_con_subida`, `descartados_rx` y `errores_rx`.","answer":"tengo q cerrar la sesion ahora continuamos"}]
+</send_user_message_question_reply>
+
+
+## Respuesta
+
+Dale, retomamos desde acá.
+
+Queda pendiente:
+
+- **UART:** comunica en ambos sentidos, pero hubo pérdidas de recepción.
+- **US-015:** obtuvo una lectura válida de 109 mm, pero predominan errores `RANGO`; falta distinguir desborde de pulso fuera de límites.
+- **Próximo paso:** revisar `port_us015_diag` y `uart_diag` después de dejar correr y pausar una sola vez.
+
+El puente ESP quedó creado y compilado localmente; todavía no lo subimos a GitHub. No modifiqué el firmware STM32 en esta revisión.

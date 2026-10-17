@@ -1,5 +1,7 @@
 # Obligatorio de Sistemas Embebidos
 
+Leer primero el bloque «Estado vigente» de CONTINUAR.md y SINCRONIZAR.md. El historial de abajo contiene etapas ya sustituidas.
+
 ## Forma de trabajo
 
 Trabajar en español, por etapas pequeñas, explicando quién ejecuta, qué espera y qué información entrega cada módulo. El equipo quiere comprender el código para defenderlo. No implementar todo de una sola vez. Las consignas son referencia académica; las solicitudes actuales del usuario determinan el trabajo autorizado.
