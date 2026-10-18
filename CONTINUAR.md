@@ -7,13 +7,17 @@ Leer este bloque antes del historial de abajo y de estados antiguos en AGENTS/RE
 Repositorio: https://github.com/manueloyh/Obligatorio, rama main. Esta PC usa C:/Users/manuo/Downloads/Continuar-Embebidos/Continuar-Embebidos/proyectos/Obligatorio, abierta en CubeIDE. VS Code y Codex deben editar esa misma carpeta. Ya tiene historial Git completo. Ver SINCRONIZAR.md.
 Antes de editar en otra PC: guardar/subir los cambios de la PC anterior, luego pull --ff-only en la siguiente. No sustituir archivos con otro ZIP. El chat no se sincroniza: actualizar este documento al cerrar una etapa. No flashear ni controlar interfaces sin pedido explícito.
 
+## Confirmacion vigente del sensor - registrada el 18/10/2026
+
+El usuario aclaro que el error investigado se debia a la superficie apuntada y que el sensor despues siguio funcionando correctamente. Queda confirmada por el usuario la prueba en placa de la revision simplificada. La afirmacion anterior de que esa version no estaba probada era un registro incompleto, corregido en docs/pruebas/15-sensor-simple.md y README. No reabrir el incidente como fallo pendiente del driver ni reintroducir resets RCC por el episodio. No inventar duracion, exactitud o matriz de pruebas; la caracterizacion adicional queda separada de esta confirmacion de funcionamiento.
+
 ## Estado mas reciente: sensor simplificado para defensa - 17/10/2026
 
 Pedido del usuario: retirar complejidad agregada al investigar la falla fisica y mantener un diseno simple y justificable. Se quitaron reset RCC/rearme, conmutacion GPIO/AF de TRIG por operacion, API de fotos de diagnostico y lineas DIAG UART. La aplicacion y API publica vuelven a medicion/error; permanecen mutex, cola de fin de captura, timeout total, limpieza en toda salida y contadores para debugger. Se conserva limpiar datos del intento antes de comprobar ECHO alto. TIM3 queda PWM2/OPM fijo y se fuerza fase baja por update al cancelar. No se cambio limite del timer ni prioridades. Ver docs/pruebas/15-sensor-simple.md; las etapas 12-14 son historial sustituido.
 
 Evidencia reciente: registro COM5 serial-20261017-122905.txt, 12:29:05-12:31:04: 25 lecturas aceptadas y 15 desbordes; las ultimas 15 consecutivas correctas por protocolo, rear=0. Primeras lecturas 98-102 mm y ultimas alrededor de 1,9 m, sin referencia fisica confirmada para estas ultimas. ECHO fue medido alto fisicamente por el usuario; no se atribuye el estado del pin a memoria. No identificar componente defectuoso ni causa electrica/acustica exacta solo con estos datos.
 
-Build Debug0/0, text38872/data192/bss15776; driver72/port62 comprobaciones con dobles, siete modos Werror y control de capas pasaron. No se cargo firmware ni se operaron placas desde el agente. Pendiente ensayo del usuario con esta version: superficie plana a distancia conocida, provocar ausencia/eco largo y verificar vuelta a medidas coherentes cinco veces sin reset ni pausas. UART ahora solo TEST MEDICION / TEST SENSOR ERROR, sin DIAG. El contador app_sensor_prueba.recuperaciones cuenta exito despues de error, no resets del modulo.
+Build Debug0/0, text38872/data192/bss15776; driver72/port62 comprobaciones con dobles, siete modos Werror y control de capas pasaron. No se cargo firmware ni se operaron placas desde el agente. Funcionamiento en placa confirmado por el usuario; ver la aclaracion vigente del 18/10. La prueba repetida a distancia conocida queda como caracterizacion adicional. UART ahora solo TEST MEDICION / TEST SENSOR ERROR, sin DIAG. El contador app_sensor_prueba.recuperaciones cuenta exito despues de error, no resets del modulo.
 
 ESP confirmado como Silicon Labs CP210x COM5, driver instalado y puente operativo para recibir registros. Capturador serial preparado fuera del repo en outputs/capturar-serial, 115200 baudios y 120 s; cerrar Monitor Serial Arduino para liberar COM5. El registro puede leerse directamente desde esa carpeta por Codex.
 
@@ -59,7 +63,7 @@ Se preparó tools/esp8266/prueba_us015_esp, ensayo separado NodeMCU con D1TRIG y
 
 ## Próximo paso
 
-Para la version actual seguir docs/pruebas/15-sensor-simple.md: cargar el ELF simplificado y ensayar lecturas a distancia conocida, error y vuelta a exito. Las instrucciones DIAG de las etapas anteriores quedan archivadas; esos mensajes fueron retirados.
+Para la version actual seguir docs/pruebas/15-sensor-simple.md y la confirmacion del 18/10: sensor funcionando en placa, incidente atribuido por el usuario a la superficie. Retomar integracion y estudio; las medidas a distancia conocida son caracterizacion adicional. Las instrucciones DIAG de las etapas anteriores quedan archivadas; esos mensajes fueron retirados.
 
 
 

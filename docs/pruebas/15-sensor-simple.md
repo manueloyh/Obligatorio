@@ -65,9 +65,19 @@ resultado intacto ante error, wrap del tick y limpieza del diagnostico.
 Los siete modos pasan -Wall -Wextra -Werror; los cuatro ports pasan el control
 de capas. Son pruebas de software; no verifican ondas ni sensor real.
 
-El usuario debe refrescar CubeIDE con F5, compilar y cargar el firmware.
-La version nueva todavia no fue probada en la placa. Sin pausar el procesador:
-obtener diez lecturas con superficie plana perpendicular a distancia conocida,
-apuntar fuera de esa superficie para provocar errores y volver a apuntarla.
-Repetir cinco veces y registrar por serial que vuelven medidas coherentes
-sin reset. Verificar tambien PING/PONG, LED y pulsador en paralelo.
+## Validacion en placa confirmada por el usuario
+
+Confirmacion registrada el 18/10/2026: el usuario aclaro que el problema observado
+era la superficie a la que apuntaba el sensor y que despues siguio funcionando
+correctamente. Confirma el funcionamiento de la revision simplificada en placa.
+La indicacion anterior de que faltaba probarla quedo desactualizada y se corrige.
+
+La causa atribuida a la superficie y el funcionamiento posterior son evidencia
+aportada por el usuario. No atribuirlos a los resets RCC retirados ni presentar
+la captura anterior a la simplificacion como si fuese una captura nueva.
+No se aportaron duracion exacta, medidas contra regla ni una matriz exhaustiva.
+
+Para una caracterizacion adicional, cuando corresponda: usar una superficie
+plana a distancia conocida, variar su orientacion y volver a apuntarla; registrar
+lecturas y errores. Es una ampliacion del ensayo, no una confirmacion basica
+pendiente de que el sensor funcione. UART, boton y LED se validan por separado.

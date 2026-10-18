@@ -15,7 +15,9 @@ Se simplifico el driver retirando resets RCC y diagnostico serial ampliado.
 Se conservan mutex, cola de captura, timeout y cierre tras errores.
 Ver [explicacion para la defensa y ensayo pendiente](docs/pruebas/15-sensor-simple.md).
 Las etapas 12-14 de diagnostico quedan como historial; ya no se emiten lineas DIAG.
-Esta revision compila y pasa pruebas de software; falta validarla en placa.
+Esta revision compila y pasa pruebas de software. El usuario confirmo en placa
+que el problema observado era la superficie apuntada y que el sensor siguio
+funcionando correctamente (confirmacion registrada el 18/10/2026).
 
 ## Estado actual
 

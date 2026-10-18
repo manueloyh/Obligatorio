@@ -12,7 +12,7 @@ Prioridades documentadas como PROPUESTA, todavía NO aplicadas: ensayo sensor3, 
 
 ## Sensor simplificado vigente - 17/10/2026
 
-Leer docs/pruebas/15-sensor-simple.md antes de seguir documentos de las etapas 12-14. Por pedido del usuario se quitaron resets RCC, API/fotos DIAG, ampliacion de eventos UART y conmutacion GPIO/AF en cada disparo. Conservar mutex, cola de fin de captura, timeout, limpieza y rechazo de wrap. La limpieza de diagnostico previa a comprobar ECHO alto se conserva. No reintroducir recuperaciones especulativas como arreglo de una señal fisica. El usuario busca codigo simple que pueda comprender y defender. Build y pruebas de software pasaron; la version simplificada necesita ensayo fisico del usuario. El agente no carga firmware ni controla hardware sin pedido.
+Leer docs/pruebas/15-sensor-simple.md antes de seguir documentos de las etapas 12-14. Por pedido del usuario se quitaron resets RCC, API/fotos DIAG, ampliacion de eventos UART y conmutacion GPIO/AF en cada disparo. Conservar mutex, cola de fin de captura, timeout, limpieza y rechazo de wrap. La limpieza de diagnostico previa a comprobar ECHO alto se conserva. No reintroducir recuperaciones especulativas como arreglo de una señal fisica. El usuario busca codigo simple que pueda comprender y defender. Build y pruebas de software pasaron. El 18/10 el usuario aclaro que el problema era la superficie apuntada y que el sensor siguio funcionando correctamente: la revision simplificada tiene confirmacion en placa del usuario. No seguir marcandola sin probar; no atribuirle exactitud o duracion no informadas. El agente no carga firmware ni controla hardware sin pedido.
 
 ## Forma de trabajo
 
