@@ -1,11 +1,14 @@
 # Arquitectura implementada
 
 Estado del 19/10/2026. Describe el código de la rama
-`feature/arquitectura-freertos`, modo **APP_APLICACION_COMPLETA=9**.
+`feature/arquitectura-freertos`. Se ejecuta siempre la aplicacion final de seis tareas; no hay modos alternativos.
 La especificación de diseño original está en
 [arquitectura_freertos_completa.md](referencias/arquitectura_freertos_completa.md);
 el [informe de implementación](referencias/informe_codex_contraste_arquitectura.md)
 registra cómo se concretaron sus puntos abiertos.
+
+La limpieza dejó siete fuentes App y retiró ensayos/selector/comandos temporales.
+El encuadre final se llama serial_linea. Ver [registro21](pruebas/21-limpieza-version-final.md).
 
 El equipo sustituyó físicamente el US-015 por un **HC-SR04** y reportó una
 mejora notable. La auditoría encontró compatible el protocolo de disparo y
@@ -26,12 +29,12 @@ bibliotecas de ST; los drivers propios están en `Proyecto/Drivers/`.
 
 | Módulo propio | Quién lo ejecuta | Qué recibe / qué entrega |
 | --- | --- | --- |
-| app.c / app_pruebas_config.h | Arranque | Selecciona un solo grupo de tareas e informa fallo de init. |
+| app.c | Arranque | Inicia siempre la aplicacion final e informa fallo de init. |
 | app_integracion.c | Arranque y tareas finales | Crea recursos, conecta eventos, estado, LED y UART. |
 | app_adquisicion.c | Periódica o Botón | Asigna ID de solicitud, llama al driver y copia resultado a q_eventos. |
 | app_control.c | Control, tras inicialización previa al scheduler | Procesa resultados/configuración; conserva última válida y calcula orden LED. |
 | app_protocolo.c | RX y Control | Sintaxis estricta y tramas de respuesta; no mide ni opera hardware. |
-| serial_prueba.c | UART RX | Encuadra bytes en líneas; el modo final usa plazo200ms. |
+| serial_linea.c | UART RX | Encuadra bytes en lineas con plazo200ms. |
 | app_uart_tx.c | UART TX | Ejecuta repetidamente una operación de transmisión del driver. |
 | us015 / port_us015 | Lectores / ISR TIM1 | Transacción exclusiva, disparo TIM3 y captura ECHO TIM1. |
 | boton / port_boton | Botón / ISR EXTI | Pulsación estable, sin autorrepetición ni historial. |
@@ -81,7 +84,7 @@ flowchart LR
 
 | Canal | Capacidad | Elemento real del ELF ARM | Política |
 | --- | ---: | ---: | --- |
-| q_eventos | 4 | 32bytes | Resultado o comando copiado; envío0, descarte contado. |
+| q_eventos | 4 | 32bytes | Resultado o comando copiado; espera máxima20ms, descarte contado al vencer. |
 | q_led | 1 | 4bytes | Semiperíodo;0 es OFF; overwrite de orden vigente. |
 | Cola TX del driver | 4 | 98bytes | Longitud y hasta96bytes de trama copiada. |
 | Cola RX del driver | 64 | 8bytes | Byte y secuencia para detectar discontinuidad. |
@@ -92,6 +95,12 @@ de enum. No hay espera indefinida al publicar eventos/tramas. Si un resultado
 se pierde, Control no lo conoce; si un comando no entra, no se aplica y RX
 intenta responder ERR,EVENT_QUEUE. Una respuesta también puede perderse por
 TX llena. No hay reintento ni garantía de entrega frente a ráfagas.
+
+La espera de eventos usa APP_EVENTOS_ESPERA_PUBLICAR_MS=20 en app_eventos.h.
+Sólo bloquea si la cola está llena y termina antes si Control libera espacio.
+El sensor ya liberó su mutex; los20ms son adicionales a su presupuesto200ms.
+TX mantiene envío0 y el buzón LED mantiene overwrite. Ver la justificación y
+pruebas de la [etapa19](pruebas/19-eventos-espera-acotada.md).
 
 ## Adquisición, actualidad y estado
 
@@ -104,6 +113,12 @@ IDs con aritmética modular y separación menor a2^31 solicitudes. La actualidad
 es **orden de solicitud**, no instante del pulso ni orden de llegada de eventos.
 Guarda por separado último intento y última válida, incluidos sus orígenes.
 Una válida atrasada puede completar el cache sin borrar un error más reciente.
+
+Se retiró la marca temporal inicio_tick tras la comprobación del usuario.
+El evento conserva fin_tick y la medida conserva su tick para gestionar
+antigüedad. MEAS y ERR,SENSOR terminan con el origen P/B. El elemento de
+eventos vuelve a32bytes y la cola4 libera16bytes respecto al diagnóstico.
+Ver [etapa22](pruebas/22-retiro-ticks-periodica.md).
 
 Error conserva última distancia/frecuencia válidas; sin válida, LED apagado.
 Defaults200/600mm; semiperíodos100/250/1000ms para5/2/0,5Hz. Una orden que
@@ -131,9 +146,11 @@ TIM4 es timebase HAL; SysTick pertenece al kernel. UART USART2 PA2/PA3 a
 
 ## Evidencia y límites
 
-La integración pasó builds7/8/9 y1548 comprobaciones C en ARM emulado,
+La integración inicial pasó builds7/8/9 y1548 comprobaciones C en ARM emulado,
 además de checks de capas y arranque; ver [etapa17](pruebas/17-integracion-uart-final.md).
-El banco init modo9 con kernel real/ports simulados dejó992bytes de heap
+La limpieza posterior pasó1269checks C App/UART y un único build final;
+las pruebas que sólo correspondían al protocolo temporal fueron retiradas.
+Tras retirar la marca de tick, el banco init final con kernel real/ports simulados dejó992bytes de heap
 libres antes del scheduler. No valida pilas/preempción/carga real en placa.
 
 La mejora con HC-SR04 es observación del equipo, sin duraciones, valores ni

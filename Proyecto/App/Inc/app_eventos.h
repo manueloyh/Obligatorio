@@ -2,6 +2,10 @@
 #define APP_EVENTOS_H
 #include "app_control.h"
 
+/* Maximo bloqueo al publicar desde tarea. Si hay lugar, no espera.
+ * Politica compartida por lectores de sensor y UART RX; nunca desde ISR. */
+#define APP_EVENTOS_ESPERA_PUBLICAR_MS 20U
+
 typedef enum { APP_EVENTO_SENSOR, APP_CMD_ESTADO, APP_CMD_UMBRALES } app_evento_tipo_t;
 typedef struct {
     app_evento_tipo_t tipo;

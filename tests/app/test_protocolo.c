@@ -1,5 +1,5 @@
 #include "app_protocolo.h"
-#include "serial_prueba.h"
+#include "serial_linea.h"
 #include "uart_driver.h"
 #include <string.h>
 
@@ -56,10 +56,26 @@ int test_main(void)
     CHECK(app_protocolo_ack(&estado,texto,4)==0);
     CHECK(app_protocolo_medicion(&e,texto,4)==0);
 
+    /* Ambos origenes usan el mismo formato, sin marca de tick adicional. */
+    e.resultado=US015_OK;
+    CHECK(app_protocolo_medicion(&e,texto,sizeof texto)>0);
+    CHECK(strcmp(texto,"MEAS,2,350,B\n")==0);
+    e.origen=APP_ORIGEN_PERIODICA; e.intento=UINT32_MAX;
+    e.resultado=US015_ERR_SIN_ECO;
+    CHECK(app_protocolo_medicion(&e,texto,sizeof texto)>0);
+    CHECK(strcmp(texto,"ERR,SENSOR,4294967295,4,P\n")==0);
+    e.resultado=US015_OK; e.medicion.distancia_mm=4000U;
+    CHECK(app_protocolo_medicion(&e,texto,sizeof texto)>0);
+    CHECK(strcmp(texto,"MEAS,4294967295,4000,P\n")==0);
+    necesaria=strlen(texto);
+    for (size_t cap=0;cap<=necesaria;++cap)
+        CHECK(app_protocolo_medicion(&e,texto,cap)==0);
+    CHECK(app_protocolo_medicion(&e,texto,necesaria+1)==necesaria);
+
     serial_linea_t linea={0};
     CHECK(serial_linea_byte(&linea,'G',false,0xfffffff0U)==SERIAL_NADA);
-    CHECK(serial_linea_expirar_con_plazo(&linea,183U,200U)==SERIAL_NADA);
-    CHECK(serial_linea_expirar_con_plazo(&linea,184U,200U)==SERIAL_INCOMPLETA);
+    CHECK(serial_linea_expirar(&linea,183U)==SERIAL_NADA);
+    CHECK(serial_linea_expirar(&linea,184U)==SERIAL_INCOMPLETA);
     CHECK(serial_linea_byte(&linea,'X',false,185U)==SERIAL_NADA);
     CHECK(serial_linea_byte(&linea,'\n',false,186U)==SERIAL_NADA);
     const char *s="GET_STATUS\r\n";
@@ -69,5 +85,26 @@ int test_main(void)
         if (r==SERIAL_LISTA) { ++listas; CHECK(app_protocolo_parsear(linea.texto,&cmd)); }
     }
     CHECK(listas==1 && cmd.tipo==APP_CMD_ESTADO);
+    /* Encuadre final: limite exacto, exceso, vacias y recuperacion. */
+    CHECK(serial_linea_byte(&linea,'\n',false,230U)==SERIAL_NADA);
+    for (unsigned i=0;i<SERIAL_LINEA_MAX;++i)
+        CHECK(serial_linea_byte(&linea,'A',false,240U+i)==SERIAL_NADA);
+    CHECK(serial_linea_byte(&linea,'\n',false,304U)==SERIAL_LISTA);
+    CHECK(strlen(linea.texto)==SERIAL_LINEA_MAX);
+    for (unsigned i=0;i<SERIAL_LINEA_MAX;++i)
+        (void)serial_linea_byte(&linea,'B',false,310U+i);
+    CHECK(serial_linea_byte(&linea,'X',false,374U)==SERIAL_LARGA);
+    CHECK(serial_linea_byte(&linea,'\n',false,375U)==SERIAL_NADA);
+    CHECK(serial_linea_byte(&linea,'G',false,380U)==SERIAL_NADA);
+    CHECK(serial_linea_byte(&linea,0U,false,381U)==SERIAL_INVALIDA);
+    CHECK(serial_linea_byte(&linea,'\n',false,382U)==SERIAL_NADA);
+    CHECK(serial_linea_byte(&linea,'G',true,383U)==SERIAL_PERDIDA);
+    CHECK(serial_linea_byte(&linea,'\n',false,384U)==SERIAL_NADA);
+    for (unsigned i=0;i<100U;++i) {
+        for (unsigned j=0;s[j];++j)
+            if (serial_linea_byte(&linea,(uint8_t)s[j],false,400U+i*20U+j)==SERIAL_LISTA)
+                ++listas;
+    }
+    CHECK(listas==101U);
     return test_failed_line!=0;
 }

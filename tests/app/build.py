@@ -9,7 +9,6 @@ import xml.etree.ElementTree as ET
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--compiler',type=Path)
-parser.add_argument('--modes',type=int,nargs='+',default=[7,8,9])
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[2]
 compiler=args.compiler
@@ -37,33 +36,29 @@ sources.extend((root/'Proyecto/Drivers').glob('*/Src/*.c'))
 sources.extend((root/'Core/Startup').glob('*.s'))
 sources.append(root/'Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.c')
 apps=sorted((root/'Proyecto/App/Src').glob('*.c'))
-for mode in range(1,10):
-    for source in apps:
-        subprocess.run(common+['-Wextra','-Werror','-DAPP_PRUEBA_ACTIVA='+str(mode),
-                               '-fsyntax-only',str(source)],check=True)
-print('Syntax: nueve modos App con Wall/Wextra/Werror.',flush=True)
+for source in apps:
+    subprocess.run(common+['-Wextra','-Werror','-fsyntax-only',str(source)],check=True)
+print('Syntax: aplicacion final con Wall/Wextra/Werror.',flush=True)
 for source in apps:
     deps=subprocess.check_output(common+['-M',str(source)],text=True)
     if 'stm32f1xx_hal.h' in deps or '/main.h' in deps or '\\main.h' in deps:
         raise SystemExit('Dependencia de hardware en '+source.name)
 print('Capas: App sin HAL/main.h transitivos.',flush=True)
-for mode in args.modes:
-    if mode not in range(1,10): raise SystemExit('Modo fuera de1..9')
-    output=root/'build/verificacion-integracion'/str(mode)
-    output.mkdir(parents=True,exist_ok=True)
-    def compile_source(source):
-        obj=output/('_'.join(source.relative_to(root).parts)+'.o')
-        flags=['-Wextra','-Werror'] if source.is_relative_to(root/'Proyecto') else []
-        if source.suffix=='.s': flags+=['-x','assembler-with-cpp']
-        subprocess.run(common+flags+['-fstack-usage','-DAPP_PRUEBA_ACTIVA='+str(mode),
-                                    '-c',str(source),'-o',str(obj)],check=True)
-        return obj
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        objects=list(pool.map(compile_source,sorted(set(sources))))
-    elf=output/'Obligatorio.elf'
-    subprocess.run([str(compiler),'-mcpu=cortex-m3','-mthumb','-mfloat-abi=soft',
-        '-T'+str(root/'STM32F103C8TX_FLASH.ld'),'--specs=nosys.specs','--specs=nano.specs',
-        '-Wl,--gc-sections','-Wl,-Map='+str(output/'Obligatorio.map'),'-static',
-        '-o',str(elf)]+list(map(str,objects))+['-Wl,--start-group','-lc','-lm','-Wl,--end-group'],check=True)
-    print('Build modo '+str(mode)+':',flush=True)
-    subprocess.run([str(compiler.with_name('arm-none-eabi-size.exe')),str(elf)],check=True)
+output=root/'build/verificacion-final'
+output.mkdir(parents=True,exist_ok=True)
+def compile_source(source):
+    obj=output/('_'.join(source.relative_to(root).parts)+'.o')
+    flags=['-Wextra','-Werror'] if source.is_relative_to(root/'Proyecto') else []
+    if source.suffix=='.s': flags+=['-x','assembler-with-cpp']
+    subprocess.run(common+flags+['-fstack-usage',
+                                '-c',str(source),'-o',str(obj)],check=True)
+    return obj
+with ThreadPoolExecutor(max_workers=4) as pool:
+    objects=list(pool.map(compile_source,sorted(set(sources))))
+elf=output/'Obligatorio.elf'
+subprocess.run([str(compiler),'-mcpu=cortex-m3','-mthumb','-mfloat-abi=soft',
+    '-T'+str(root/'STM32F103C8TX_FLASH.ld'),'--specs=nosys.specs','--specs=nano.specs',
+    '-Wl,--gc-sections','-Wl,-Map='+str(output/'Obligatorio.map'),'-static',
+    '-o',str(elf)]+list(map(str,objects))+['-Wl,--start-group','-lc','-lm','-Wl,--end-group'],check=True)
+print('Build aplicacion final:',flush=True)
+subprocess.run([str(compiler.with_name('arm-none-eabi-size.exe')),str(elf)],check=True)

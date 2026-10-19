@@ -1,9 +1,26 @@
 # Informe de implementación para el chat de arquitectura
 
+Limpieza posterior19/10: se conserva sólo la aplicación final de seis tareas.
+Se retiraron selector, app_prueba_*, comandos temporales y ensayo de sensor ESP.
+serial_linea reemplaza serial_prueba conservando el encuadre63/200ms. Los
+resultados de integración originales se mantienen como historia; la evidencia
+de limpieza está en [etapa21](../pruebas/21-limpieza-version-final.md) y la
+verificación vigente en [etapa22](../pruebas/22-retiro-ticks-periodica.md).
+
 19/10/2026. Referencia: [arquitectura_freertos_completa.md](arquitectura_freertos_completa.md),
 apartados1–23 y decisiones D01–D40. Este informe sustituye el contraste previo:
 las brechas de código allí identificadas se implementaron por pedido del usuario.
 El usuario autorizó además concretar el protocolo simple de consulta/configuración.
+
+Actualización posterior al cierre62094f2: por pedido del usuario, publicar
+resultados/comandos ahora espera hasta20ms con cola llena. La tabla de §6
+describe la política vigente; las mediciones de §10 pertenecen a la integración
+anterior. Ver [etapa19](../pruebas/19-eventos-espera-acotada.md) para la revisión.
+
+Actualización vigente: se retiró inicio_tick tras la comprobación del período
+informada por el usuario. MEAS y ERR,SENSOR terminan con el origen P/B.
+El evento vuelve a32bytes y el banco init deja992bytes. Ver
+[etapa22](../pruebas/22-retiro-ticks-periodica.md); la etapa20 y §10 son históricos.
 
 ## 1. Versión y alcance
 
@@ -17,9 +34,8 @@ Las preferencias `.settings/stm32cubeide.project.prefs` ya estaban modificadas;
 no se tocaron ni se incluyen. La especificación conserva su cuerpo original
 y recibe una nota de cierre que enlaza el estado implementado.
 
-Quedó implementada una aplicación de seis tareas. El default ahora es
-**APP_APLICACION_COMPLETA=9**; antes era TODO_UART=7. El modo8 conserva la
-integración local y1..7 los ensayos, seleccionados de forma excluyente.
+Quedó implementada una única aplicación de seis tareas, sin selector de modos.
+Las variantes8/9 y los ensayos1..7 pertenecen a las etapas históricas.
 No se cargó firmware, operó hardware ni modificó la depuración del usuario.
 Los builds aislados no sobrescribieron `Debug/Obligatorio.elf`.
 
@@ -37,8 +53,8 @@ Las etapas antiguas no son órdenes para restaurar código sustituido.
 
 | Contraste anterior | Implementación actual |
 | --- | --- |
-| Sólo cuatro tareas finales | Modo9 crea Periódica, Botón, Control, LED, UART RX y UART TX. |
-| Driver UART creaba TX privada | Sin xTaskCreate en driver; App crea TX en modos6/7/9. |
+| Sólo cuatro tareas finales | App crea siempre Periódica, Botón, Control, LED, UART RX y UART TX. |
+| Driver UART creaba TX privada | Sin xTaskCreate en driver; App crea TX. |
 | Estado inicializado tras arrancar Control | Inicialización privada antes del scheduler. |
 | Origen de válida confundible con último intento | origen_ultima_valida independiente. |
 | Sólo eventos de sensor | Sobre tipado con sensor, consulta y umbrales. |
@@ -60,14 +76,14 @@ no maneja registros ni usa fotos diagnósticas para comunicar tareas.
 
 | Módulo | Responsabilidad |
 | --- | --- |
-| app.c / app_pruebas_config.h | Selector excluyente, arranque y creación TX de ensayos. |
+| app.c | Arranque de la única aplicación final. |
 | app_integracion.c | Objetos, seis tareas, despacho de eventos y diagnóstico. |
 | app_adquisicion.c | Rutina común, ID de solicitud, llamada US-015 y copia de resultado. |
 | app_eventos.h | Sobre tipado para q_eventos. |
 | app_control.c/h | Lógica pura de estado, configuración y cálculo LED. |
 | app_protocolo.c/h | Parser estricto y formato de respuestas finales. |
 | app_uart_tx.c/h | Bucle App del consumidor único TX. |
-| serial_prueba.c/h | Encuadre reutilizado con plazo parametrizable. |
+| serial_linea.c/h | Encuadre final con plazo200ms; sin comandos temporales. |
 | uart_driver.c/h | Colas, copias, sincronización IT y procesamiento de una trama. |
 | tests/app | Bancos C, build reproducible e inspección de init del ELF. |
 
@@ -147,7 +163,7 @@ de pulsaciones breves ocurridas mientras Botón está midiendo.
 
 | Canal | Layout comprobado en ELF | Política |
 | --- | --- | --- |
-| q_eventos | 4 ×32bytes | Copia, envío0, pérdida contada, sin reintento. |
+| q_eventos | 4 ×32bytes | Copia, espera máxima20ms, pérdida contada al vencer, sin reintento manual. |
 | q_led | 1 ×4bytes | Overwrite de orden vigente, sin historial. |
 | TX driver | 4 ×98bytes | Hasta96bytes útiles más longitud; copia completa. |
 | RX driver | 64 ×8bytes | Byte y secuencia; discontinuidad tras pérdida/error. |
@@ -155,17 +171,25 @@ de pulsaciones breves ocurridas mientras Botón está midiendo.
 QueueDefinition ocupa72bytes por cola en este ELF; además hay metadatos y
 alineación del asignador. **Corrección del informe anterior:** el evento de
 sensor solo del commit base ocupaba28bytes, no32, por enums compactos del
-compilador. El sobre tipado actual sí ocupa32. No se cambió ABI para forzarlo.
+compilador. El sobre tipado de62094f2 ocupaba32; el diagnóstico temporal lo
+llevó a36 y su retiro lo devuelve a32. No se cambió ABI para forzarlo.
 
 Resultado perdido: fallo del productor; sin actualización de Control ni
 telemetría. Comando no encolado: eventos_descartados_rx e intento de
 ERR,EVENT_QUEUE; no se aplica. TX llena: fallos_envio_control/rx, sin bloquear
 ni reintentar. Estas pérdidas incluyen STATUS/ACK/ERR.
 
-Capacidad4 y descarte inmediato son la política concreta de esta versión,
-continuando el tamaño anterior y los encolados acotados pedidos. No se afirma
+Capacidad4 y espera máxima20ms son la política vigente, con descarte contado
+si vence el plazo. En62094f2 el descarte era inmediato; se actualizó por pedido
+posterior del usuario. No se afirma
 entrega garantizada ni dimensionamiento bajo cualquier ráfaga. La carga real
 puede justificar revisar capacidad posteriormente.
+
+APP_EVENTOS_ESPERA_PUBLICAR_MS centraliza el plazo para ambos productores de
+sensor y RX. El mutex del sensor está libre antes de bloquear por cola; la
+publicación suma hasta20ms al presupuesto de lectura200ms. Control mantiene
+prioridad1: bloquear al productor cede CPU, sin modificar prioridades. TX
+mantiene envío0. La espera no garantiza espacio frente a sobrecarga sostenida.
 
 ## 7. Protocolo y configuración
 
@@ -176,7 +200,8 @@ software, no rango físico certificado. Defaults200/600mm y semiperíodos
 100/250/1000ms (5/2/0,5Hz). Frecuencias/período de adquisición no configurables.
 
 Tramas: MEAS,id,mm,origen; ERR,SENSOR,id,codigo,origen; ACK,SET_THRESH,u1,u2;
-STATUS con flag, válida/origen/edad, último intento/resultado/origen, umbrales
+ambos orígenes usan ese formato sin tick adicional. STATUS conserva
+flag, válida/origen/edad, último intento/resultado/origen, umbrales
 y semiperíodo. Final LF, máximo96bytes. N indica ausencia de intento, '-' origen
 ausente. ID0 puede ser real tras wrap. Formateadores rechazan truncamiento;
 los bancos cubren campos máximos, falta de válida y separación de orígenes.
@@ -184,8 +209,8 @@ los bancos cubren campos máximos, falta de válida y separación de orígenes.
 RX acepta ASCII imprimible, CR/LF/CRLF y63caracteres. Se conservó el buffer64
 probado en lugar de ampliar a64 caracteres propuestos. El plazo200ms se mide
 al consumir bytes, sin timestamp físico. Tras error descarta hasta terminador;
-evita notificar cada pérdida adicional de esa línea. El parser temporal de
-modos6/7 conserva comandos originales y1000ms.
+evita notificar cada pérdida adicional de esa línea. Los comandos temporales
+y el plazo1000ms fueron retirados durante la limpieza.
 
 Cambiar umbrales recalcula LED con la válida previa. Si cambia semiperíodo,
 LED inicia nueva fase encendida; si no, mantiene fase. No se garantiza ausencia
@@ -193,7 +218,7 @@ de jitter/deriva. ACK se intenta después de aplicar: si se pierde por TX llena,
 el estado sigue cambiado y se consulta con GET_STATUS.
 
 Puente ESP transparente y sin Wi-Fi; sólo se actualizó su banner a GET_STATUS.
-PING/ECO/ESTADO/CONFIG siguen siendo comandos de ensayos6/7, separados del9.
+PING/ECO/ESTADO/CONFIG fueron retirados; sólo se conserva el protocolo final.
 
 ## 8. UART sin tareas ocultas
 
@@ -205,8 +230,8 @@ Guarda privada rechaza segundo consumidor concurrente con UART_ERR_OCUPADO.
 Buffer vivo hasta completar/cancelar; limpieza de avisos tardíos, contadores
 y cancelación sólo TX conservados, sin abortar RX ni borrar pending compartido.
 UART_OK confirma el periférico, no un acuse remoto. App continúa tras éxito,
-fallo TX o cola vacía; pausa20ms ante error contractual. En modos6/7 App crea
-la TX a la prioridad anterior2; en modo9 a1, según nueva arquitectura.
+fallo TX o cola vacía; pausa20ms ante error contractual. App crea TX a1,
+según la arquitectura final.
 
 ## 9. Correspondencia con D01–D40
 
@@ -218,7 +243,7 @@ la TX a la prioridad anterior2; en modo9 a1, según nueva arquitectura.
 | D17–D20 | Puente/mapeo conservados; RX/TX de App, IT/colas en driver. |
 | D21–D24 | Sensor simplificado, ports, timers, reloj y NVIC sin cambios. |
 | D25–D27 | Consulta/configuración y respuestas concretadas por autorización. |
-| D28 | Modos excluyentes;9 default,8 local,1..7 ensayos. |
+| D28 | Por pedido posterior se retiraron modos y ensayos: única aplicación final. |
 | D29–D30 | Usuario pidió implementar lo identificado; software verificado, aceptación física por fases pendiente. |
 | D31–D33 | Orden de solicitud, colas4/drop y valores iniciales documentados como elecciones concretas. |
 | D34–D36 | Gramática, RX200ms/63chars y API TX pública implementados. |
@@ -275,7 +300,8 @@ El código solicitado está implementado. Sigue la [matriz de la etapa17](../pru
 seis tareas simultáneas, botón concurrente, calendario, errores/recuperación,
 comandos, pérdidas/reconexión, saturación y márgenes.
 
-**992bytes antes del scheduler es un margen ajustado del banco.** Medir heap
+**992bytes antes del scheduler es un margen ajustado del banco**
+(el diagnóstico temporal había reducido ese margen a976bytes). Medir heap
 mínimo y high-water de las seis tareas bajo todos los caminos; no aumentar
 heap/linker sin evidencia ni afirmar validación física por el emulador.
 Evaluar jitter, pérdida por saturación y falta de backlog del botón contra el

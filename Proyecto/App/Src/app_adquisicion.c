@@ -36,8 +36,9 @@ bool app_adquisicion_ejecutar(app_origen_t origen)
     if (evento.resultado != US015_OK)
         evento.medicion = (us015_medicion_t){0};
 
-    /* Cola llena: el productor cuenta el descarte; Control no vio ese intento.
-     * No retener el sensor ni bloquear indefinidamente al productor. */
+    /* El driver ya libero el sensor. Si la cola esta llena, ceder CPU hasta
+     * 20ms para que Control libere lugar; vencido el plazo, contar descarte. */
     app_evento_t mensaje = {.tipo = APP_EVENTO_SENSOR, .datos.sensor = evento};
-    return xQueueSend(s_eventos, &mensaje, 0U) == pdTRUE;
+    return xQueueSend(s_eventos, &mensaje,
+                     pdMS_TO_TICKS(APP_EVENTOS_ESPERA_PUBLICAR_MS)) == pdTRUE;
 }

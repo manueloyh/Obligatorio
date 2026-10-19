@@ -9,7 +9,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument('--deps', type=Path)
 parser.add_argument('--compiler', type=Path)
-parser.add_argument('--suite', choices=('driver', 'port', 'parser'), default='driver')
+parser.add_argument('--suite', choices=('driver', 'port'), default='driver')
 args = parser.parse_args()
 if args.deps:
     sys.path.insert(0, str(args.deps.resolve()))
@@ -35,8 +35,6 @@ with tempfile.TemporaryDirectory(prefix='uart-test-') as temp:
         for inc in ('Core/Inc', 'Drivers/STM32F1xx_HAL_Driver/Inc', 'Drivers/CMSIS/Include', 'Drivers/CMSIS/Device/ST/STM32F1xx/Include'):
             cmd += ['-I'+str(root/inc)]
         source = 'Proyecto/Drivers/uart/Src/port_uart_driver.c'
-    elif args.suite == 'parser':
-        source = 'Proyecto/App/Src/serial_prueba.c'
     else:
         source = 'Proyecto/Drivers/uart/Src/uart_driver.c'
     cmd += [str(here/('test_'+args.suite+'.c')), str(root/source), '-Wl,--start-group', '-lc', '-lgcc', '-lnosys', '-Wl,--end-group', '-o', str(elf)]

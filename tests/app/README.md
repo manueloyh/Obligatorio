@@ -1,25 +1,24 @@
-# Pruebas de la aplicación FreeRTOS
+# Pruebas de la aplicación final
 
-Desde la raíz, `build.py` compila firmware ARM aislado sin hardware, sin CubeIDE
-abierto y sin depender de objetos/makefiles de Debug. Lee includes de .cproject
-y usa los fuentes presentes, kernel/heap4, HAL y startup reales:
+Hay una sola aplicación de seis tareas. Los bancos se ejecutan fuera del
+firmware y no se seleccionan desde un header de modos.
+
+## Build reproducible
+
+Desde la raíz, con Python y GCC ARM de CubeIDE instalado en C:/ST:
 
 ```powershell
 python tests/app/build.py
 ```
 
-Encuentra GCC de CubeIDE en C:/ST o admite `--compiler ruta/al/gcc.exe`.
-Siempre comprueba sintaxis de los nueve modos con Wall/Wextra/Werror y ausencia
-de dependencias HAL/main.h en App. Construye7/8/9 por defecto; admite
-`--modes 9` para seleccionar builds. Genera ELF/map/.su bajo
-build/verificacion-integracion, sin tocar Debug ni regenerar IOC. Los .su son
-marcos por función, no márgenes reales de pila bajo ejecución.
+Acepta --compiler ruta/al/gcc.exe. Usa includes de .cproject, fuentes Core/App,
+drivers, HAL, FreeRTOS/heap4 y startup. Comprueba sintaxis de App con
+Wall/Wextra/Werror y ausencia de HAL/main.h transitivos; construye un solo ELF:
+**build/verificacion-final/Obligatorio.elf**, con map y .su.
+No depende de objetos Debug ni regenera IOC. Los .su son marcos por función,
+no margen real de pila. No accede a placas.
 
-## Bancos de C real con dobles
-
-`run.py` compila para Cortex-M3 y ejecuta con Unicorn. Simula APIs RTOS/drivers;
-no demuestra planificación/preempción real ni hardware. Instalar dependencias
-en el directorio local ignorado, sin cambiar Python global:
+## Bancos C sobre ARM emulado
 
 ```powershell
 python -m pip install --target build/test-deps -r tests/us015/requirements.txt
@@ -30,33 +29,32 @@ python tests/app/run.py --deps build/test-deps --suite protocolo
 python tests/app/run.py --deps build/test-deps --suite final
 ```
 
-`run.py` también acepta --compiler. Exige retorno completo del banco y cero
-CHECK fallidos; compila fuentes de prueba con Wall/Wextra/Werror.
+run.py acepta --compiler. Compila C real para Cortex-M3 y ejecuta con Unicorn,
+usando dobles de RTOS/drivers. Exige retorno completo y cero CHECK fallidos.
 
 | Suite | Checks19/10 | Cobertura |
 | --- | ---: | --- |
-| control | 114 | Bandas, válida/error, origen propio, antigüedad, reordenamiento/wrap, configuración atómica y recalculo. |
-| adquisicion | 29 | Rutina común, ID y evento copiado, error, timeout, publicación fallida. |
-| tareas | 101 | Modo8: creación/prioridades/pilas, calendario y esperas LED. |
-| protocolo | 133 | Gramática estricta, overflow, límites/formato STATUS, ausencia y orígenes, truncamiento, encuadre200ms/wrap. |
-| final | 557 | Modo9: seis tareas, Control/comandos, LED inmediato, ACK descartado, RX/rearme, errores/descarte/recuperación, colas llenas, consumidor TX de App. |
+| control | 114 | Estado, bandas, errores, orígenes, antigüedad, orden/wrap y configuración. |
+| adquisicion | 46 | ID, evento, error/espera20ms, fin previo a publicación y wrap. |
+| tareas | 112 | Seis tareas; calendario3000ticks, botón, LED/esperas y error de LED. |
+| protocolo | 238 | Comandos finales, formato P/B sin tick extra, máximos/truncamiento, encuadre63/200ms, CRLF, descarte y recuperación. |
+| final | 557 | Control/RX/TX, colas llenas, errores, configuración, ACK perdido y rearme. |
 
-## Inicialización con FreeRTOS real
+Total1067checks App. No prueban preempción, tiempos eléctricos ni hardware.
+El banco tareas sigue probando los cuatro bucles funcionales iniciales dentro
+del arranque único de seis tareas; final cubre además RX/TX.
 
-`check_init.py` usa un ELF modo8/9 con símbolos Debug. Ejecuta app_init con
-kernel/heap reales, funciones de port simuladas y **sin iniciar scheduler**.
-Llama al wrapper CMSIS real para defaultTask, como main antes de App, y
-comprueba prioridad nativa3 y las prioridades de las tareas funcionales.
-Lee layouts desde DWARF, sin suponer tamaños de enums/TCB.
+## Init con kernel real
 
 ```powershell
-python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-integracion/8/Obligatorio.elf
-python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-integracion/9/Obligatorio.elf
+python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-final/Obligatorio.elf
 ```
 
-Resultados19/10: modo8,14checks y4992bytes de heap libres/mínimos; modo9,
-20checks y992bytes. Verifica colas y elementos reales: eventos32, LED4,
-TX98 y RX8bytes. No usar un ELF7. No valida la posterior autoeliminación
-de defaultTask, concurrencia, mínimos tras iniciar tareas ni márgenes en placa.
-Idle tiene reserva estática en el firmware. La [etapa17](../../docs/pruebas/17-integracion-uart-final.md)
-detalla evidencia y prueba física pendiente.
+Requiere el ELF final con símbolos Debug. Ejecuta app_init con kernel/heap
+reales y ports simulados, sin iniciar scheduler. Crea defaultTask por wrapper
+CMSIS real y comprueba prioridad3, seis tareas App y sus prioridades, colas y
+layouts leídos desde DWARF. Resultado:20checks, heap libre/mínimo992/992bytes.
+Elementos: eventos32, LED4, TX98 y RX8bytes. No ejecuta Idle ni la eliminación
+de defaultTask; tampoco mide pilas o mínimos bajo carga en placa.
+
+[Registro del retiro del tick y sus límites](../../docs/pruebas/22-retiro-ticks-periodica.md).

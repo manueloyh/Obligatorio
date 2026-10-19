@@ -89,8 +89,11 @@ BaseType_t xQueueReceive(QueueHandle_t q,void *p,TickType_t espera)
 }
 BaseType_t xQueueSend(QueueHandle_t q,const void *p,TickType_t espera)
 {
-    CHECK(modo==1 && q==&eventos && espera==0U && publicados<4);
+    CHECK(modo==1 && q==&eventos &&
+          espera==pdMS_TO_TICKS(APP_EVENTOS_ESPERA_PUBLICAR_MS) && publicados<4);
     recibidos[publicados++]=*(const app_evento_t *)p;
+    if (publicados==1) ahora+=7U; /* Control libera lugar antes del plazo. */
+    if (publicados==2) ahora+=espera; /* Sigue llena: se rechaza y se responde. */
     return publicados==2 ? pdFALSE : pdTRUE;
 }
 uart_status_t uart_enviar(uart_driver_t *p,const uint8_t *b,uint16_t l,uint32_t ms)

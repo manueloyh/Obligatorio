@@ -6,7 +6,8 @@
 /* Sintaxis ASCII exacta. Numeros uint32; rangos/orden se validan en Control.
  * false deja salida intacta. No inicia lecturas ni modifica estado funcional. */
 bool app_protocolo_parsear(const char *linea, app_evento_t *comando);
-/* Longitud sin NUL, con LF. Cero: error/truncamiento; no enviar ese buffer.
+/* Longitud sin NUL, con LF.
+ * Cero: error/truncamiento; no enviar ese buffer.
  * Capacidad recomendada UART_TX_MAX+1 para admitir trama de96bytes mas NUL. */
 size_t app_protocolo_medicion(const app_evento_medicion_t *evento, char *texto, size_t capacidad);
 size_t app_protocolo_estado(const app_control_estado_t *estado, uint32_t ahora_ms,

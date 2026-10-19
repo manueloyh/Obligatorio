@@ -1,6 +1,6 @@
 # Funcionamiento actual y comprobación manual
 
-19/10/2026. Modo predeterminado **APP_APLICACION_COMPLETA=9**. Hardware de
+19/10/2026. Se ejecuta siempre la aplicacion final de seis tareas. Hardware de
 sensor actual: **HC-SR04**, con driver/API `us015` conservados tras auditoría.
 El usuario reportó mejora notable y decidió no modificar el código del sensor.
 Esta guía describe lo implementado; los pasos de comprobación no son resultados
@@ -39,8 +39,7 @@ otro mutex en App ni reinicializar después de cada intento fallido.
 
 ## Serial mediante el puente ESP8266
 
-Abrir `tools/esp8266/puente_uart/puente_uart.ino` para el puente; el sketch
-`prueba_us015_esp` es un ensayo distinto y requiere otro cableado. La guía
+Abrir `tools/esp8266/puente_uart/puente_uart.ino` para el puente. La guia
 [tools/esp8266/README.md](../tools/esp8266/README.md) detalla preparación y puertos.
 
 | Enlace | Configuración |
@@ -59,7 +58,7 @@ Enviar una orden por vez; las medidas espontáneas pueden intercalarse:
 | GET_STATUS | STATUS con cache, edad, último intento, umbrales y semiperíodo; no mide. |
 | SET_THRESH,400,800 | Valida/aplica ambos umbrales, recalcula LED y responde ACK,SET_THRESH,400,800. |
 | SET_THRESH,800,400 | ERR,THRESH; no cambia configuración. |
-| PING | ERR,COMMAND en modo9; PING pertenece a ensayos6/7. |
+| PING | ERR,COMMAND; los comandos temporales fueron retirados. |
 
 Se aceptan20<=U1<U2<=4000mm; sin espacios ni signos. Reiniciar restablece
 200/600. SET_THRESH no cambia período de adquisición ni las tres frecuencias.
@@ -81,6 +80,10 @@ orden de solicitud; pueden llegar fuera de orden. La edad corresponde a la
 válida conservada. STATUS distingue ausencia con flag y resultado N; ID0 no
 es necesariamente ausencia, porque puede aparecer después del wrap uint32.
 Ver [todos los campos y errores](protocolo-uart.md).
+
+El usuario informó que ya comprobó el período y pidió retirar el diagnóstico
+temporal de tick. Periódica mantiene su calendario de3s y Botón no lo reinicia.
+Ver [etapa22](pruebas/22-retiro-ticks-periodica.md).
 
 ## Fallos y recuperación del sensor
 
@@ -109,9 +112,16 @@ tras reconectar alimentación. No se agregó recuperación especulativa.
 RX:63caracteres por línea, CR/LF/CRLF,200ms entre bytes consumidos por tarea.
 Una línea inválida/incompleta o con pérdidas se descarta hasta terminador;
 la siguiente puede recuperarse. TX:4 tramas de hasta96bytes. q_eventos:4
-resultados/comandos. Las publicaciones no esperan: saturación implica
-descarte contado, no entrega garantizada. No pegar ráfagas para asumir
+resultados/comandos. Publicar en q_eventos espera hasta20ms si está llena;
+con espacio es inmediato. Si sigue llena al vencer, hay descarte contado y
+un comando rechazado intenta responder ERR,EVENT_QUEUE. TX sigue sin espera.
+No se garantiza entrega. No pegar ráfagas para asumir
 que el enlace a9600 tendrá la misma capacidad que USB a115200.
+
+La espera de publicación del sensor ocurre después de liberar su mutex y
+puede agregar hasta20ms al presupuesto de adquisición200ms. El calendario
+periódico se conserva; tampoco se retiene el sensor mientras Control consume.
+Ver [etapa19](pruebas/19-eventos-espera-acotada.md).
 
 Para observar en debugger después de ejercitar las rutas:
 
@@ -128,13 +138,12 @@ la observación temporal: registrar qué se estaba ejecutando al medir.
 
 ## Compilación y evidencia pendiente
 
-Guardar y F5 en CubeIDE; compilar Debug. El selector está en
-`Proyecto/App/Inc/app_pruebas_config.h`. Modo8 conserva integración sin UART;
-1..7 conservan ensayos excluyentes. Compilar no carga la placa y un cambio de
-selector no modifica el firmware ya cargado.
+Guardar y F5 en CubeIDE; Clean Project y compilar Debug tras retirar los
+fuentes antiguos. No hay selector: app_init inicia siempre las seis tareas.
+Compilar no carga la placa ni cambia el firmware ya programado.
 
 Build aislado y bancos: [README](../README.md) y [tests/app](../tests/app/README.md).
-Los resultados de software ya realizados están en la [etapa17](pruebas/17-integracion-uart-final.md).
+Los resultados actuales están en la [etapa21](pruebas/21-limpieza-version-final.md).
 La mejora del sensor fue reportada por el usuario; siguen por registrar
 matriz completa, distancias de referencia, tiempos reales, concurrencia,
 comandos/reconexión y márgenes de memoria de la aplicación final.

@@ -18,11 +18,16 @@ Para comprender lo que ejecuta hoy el proyecto:
 [funcionamiento y comprobación manual](docs/funcionamiento-actual.md).
 
 La arquitectura de [seis tareas](docs/arquitectura-actual.md)
-está implementada. **APP_APLICACION_COMPLETA=9 es el modo predeterminado.**
+está implementada. **Se ejecuta siempre la version final; no hay selector de modos.**
 Las prioridades nativas son Botón3, Periódica/LED2, Control/RX/TX1. El sensor
 tiene su mutex privado; Control posee medida/configuración, recibe eventos
 copiados y entrega la orden vigente a LED mediante buzón de longitud1.
 UART usa colas e interrupciones; todas las tareas se crean en App.
+
+La publicación de resultados/comandos en q_eventos tiene espera máxima de
+**20ms sólo si está llena**. Con espacio es inmediata; al vencer conserva
+descarte y diagnóstico. El sensor ya liberó mutex antes de publicar.
+Ver [justificación de la espera acotada](docs/pruebas/19-eventos-espera-acotada.md).
 
 Periódica lee al arrancar y luego cada3s sin que el botón reinicie calendario.
 LED permanece apagado hasta la primera válida. Defaults200/600mm y frecuencias
@@ -30,16 +35,21 @@ LED permanece apagado hasta la primera válida. Defaults200/600mm y frecuencias
 consulta cache; SET_THRESH cambia ambos umbrales y recalcula LED sin medir.
 Ver [protocolo serial completo](docs/protocolo-uart.md).
 
+Las tramas periódicas vuelven a `MEAS,12,350,P` o `ERR,SENSOR,14,4,P`.
+El diagnóstico temporal de tick se retiró tras la comprobación del usuario;
+el calendario de3s se conserva. Ver [registro](docs/pruebas/22-retiro-ticks-periodica.md).
+
 Compilación y pruebas de software pasaron. **La aplicación final aún requiere
 prueba en placa**: [etapa17 y matriz de verificación](docs/pruebas/17-integracion-uart-final.md).
-El banco de init dejó992bytes de heap libres para modo9, con ports simulados
+El banco de init actualizado dejó992bytes de heap libres, con ports simulados
 y sin scheduler: hace falta medir pilas/memoria bajo carga real. No se cargó
 firmware durante esta integración. Se conservan las confirmaciones físicas
 anteriores del sensor simplificado, botón y LED dentro de su alcance.
 
 El [informe para el chat de arquitectura](docs/referencias/informe_codex_contraste_arquitectura.md)
 detalla implementación, decisiones y límites. [Índice de referencias](docs/referencias/README.md)
-identifica documentos actuales e históricos. La simplificación del sensor
+identifica documentos actuales e históricos. La [limpieza de la aplicación](docs/pruebas/21-limpieza-version-final.md)
+detalla los fuentes finales y sus pruebas. La simplificación del sensor
 confirmada por el usuario sigue vigente; no restaurar los diagnósticos/resets
 retirados de etapas12–14.
 
@@ -47,14 +57,14 @@ retirados de etapas12–14.
 
 | Ruta | Contenido |
 | --- | --- |
-| Proyecto/App/Inc y Src | Selección de modo, tareas, eventos, Control y protocolo; sin HAL. |
+| Proyecto/App/Inc y Src | Arranque, tareas, eventos, Control y protocolo final; sin HAL. |
 | Proyecto/Drivers/{led,us015,boton,uart} | API pública y lógica privada; cada port conoce hardware/HAL. |
 | Core | Inicialización generada, handlers y hooks; modificaciones dentro de USER CODE. |
 | Drivers / Middlewares | Bibliotecas ST/CMSIS y FreeRTOS; separadas del código propio. |
 | Obligatorio.ioc / .cproject | Configuración CubeMX y compilación CubeIDE. |
 | tests | Bancos ARM con dobles, checks de capas y builds aislados. |
 | tools/openocd | Configuración/plantilla para depuración externa SWD. |
-| tools/esp8266 | Puente transparente PC↔ESP↔STM32 y ensayo independiente de sensor. |
+| tools/esp8266 | Puente transparente PC↔ESP↔STM32. |
 | docs | Protocolo, pruebas por etapa, decisiones y referencias académicas. |
 
 La aplicación llama APIs públicas; los ports acceden a HAL. No usar variables
@@ -80,27 +90,19 @@ build no programa la placa. Depuración/carga son pasos separados, descritos
 en [tools/openocd/README.md](tools/openocd/README.md); usar127.0.0.1 según ese
 perfil. No versionar Debug/, Release/ ni metadata personal del workspace.
 
-## Elegir modo
+## Recorrer el codigo final
 
-Selector: `Proyecto/App/Inc/app_pruebas_config.h`. Definir APP_PRUEBA_ACTIVA
-en el header o mediante símbolo de compilación; elegir un solo método y
-recompilar. El cambio de fuentes no modifica el firmware ya cargado.
+1. Core/Src/main.c prepara la plataforma y llama app_init.
+2. Proyecto/App/Src/app.c inicia la aplicacion y registra heap libre.
+3. app_integracion.c crea las colas, drivers y seis tareas; alli estan sus prioridades.
+4. app_adquisicion.c comparte la lectura entre Periodica y Boton.
+5. app_control.c conserva estado/configuracion y calcula LED.
+6. serial_linea.c encuadra RX, app_protocolo.c interpreta/formatea y app_uart_tx.c transmite.
 
-| Valor | Modo |
-| ---: | --- |
-| 1 | Ensayo LED |
-| 2 | Sensor |
-| 3 | LED + sensor |
-| 4 | Botón |
-| 5 | LED + sensor + botón |
-| 6 | UART temporal |
-| 7 | Ensayos combinados con UART temporal |
-| 8 | Integración Periódica/Botón/Control/LED sin UART |
-| 9 | Aplicación completa, predeterminado |
-
-Modos6/7 responden PING/ECO/ESTADO/CONFIG; modo9 responde GET_STATUS/SET_THRESH.
-No ejecutar ambos grupos simultáneamente. Etapas01–16 conservan historia y
-resultados de versiones anteriores; no suponer vigentes sus defaults.
+Los ensayos anteriores se retiraron del firmware. Los registros de desarrollo
+permanecen en docs/pruebas como historia; el indice distingue la version actual.
+Tras esta limpieza, guardar, refrescar F5 y hacer **Clean Project / Build Project**
+en CubeIDE para regenerar la lista de fuentes. No editar makefiles generados.
 
 ## Compilar y verificar desde terminal
 
@@ -111,11 +113,11 @@ python tests/app/build.py
 python -m pip install --target build/test-deps -r tests/us015/requirements.txt
 python tests/app/run.py --deps build/test-deps --suite protocolo
 python tests/app/run.py --deps build/test-deps --suite final
-python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-integracion/9/Obligatorio.elf
+python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-final/Obligatorio.elf
 ```
 
-`build.py` acepta `--compiler ruta/al/arm-none-eabi-gcc.exe`, comprueba los
-nueve modos y construye7/8/9 en build/verificacion-integracion. No depende
+`build.py` acepta `--compiler ruta/al/arm-none-eabi-gcc.exe`, compila
+la unica aplicacion en build/verificacion-final. No depende
 de objetos de Debug, no necesita instalar dependencias Python para compilar
 y no accede a placas. [tests/app/README.md](tests/app/README.md) explica los
 bancos restantes y sus límites.

@@ -29,8 +29,8 @@ typedef struct {
 } app_integracion_diag_t;
 
 extern volatile app_integracion_diag_t app_integracion_diag;
-/* Modo8: cuatro tareas locales. Modo9: agrega UART RX/TX y protocolo final.
- * Una sola llamada antes del scheduler. Un fallo de init es fatal al arranque. */
+/* Crea la aplicacion final de seis tareas. Una llamada antes del scheduler.
+ * Un fallo de init es fatal al arranque. */
 bool app_integracion_init(void);
 
 #endif

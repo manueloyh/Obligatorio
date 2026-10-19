@@ -13,7 +13,8 @@ Se implementaron las seis tareas y las correcciones identificadas en el
 [informe actualizado para el chat](informe_codex_contraste_arquitectura.md).
 El usuario autorizó concretar [el protocolo simple](../protocolo-uart.md).
 Ver [etapa17](../pruebas/17-integracion-uart-final.md) para builds, evidencia y
-prueba física pendiente; el default es modo9.
+prueba física pendiente. Tras la limpieza sólo se conserva la aplicación final,
+sin selector de modos: [registro21](../pruebas/21-limpieza-version-final.md).
 
 Secuencia documental: [arquitectura-acordada.md](arquitectura-acordada.md) →
 [Arquitectura_FreeRTOS_Obligatorio1.md](Arquitectura_FreeRTOS_Obligatorio1.md) →

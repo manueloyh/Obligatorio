@@ -8,7 +8,8 @@
 /* Interno de App. Una vez, antes del scheduler; cola de eventos ya creada. */
 bool app_adquisicion_init(QueueHandle_t eventos);
 /* Solo tareas Periódica/Botón. Asigna orden de solicitud, lee y copia evento.
- * Encolado sin espera. false: no se publico (init/parametro/cola llena).
+ * Encolado con espera maxima de20ms, adicional al presupuesto del sensor.
+ * false: no se publico (init/parametro/cola llena al vencer la espera).
  * Control ordena por intento; ningun mutex adicional envuelve al sensor. */
 bool app_adquisicion_ejecutar(app_origen_t origen);
 

@@ -1,5 +1,11 @@
 # Arquitectura definitiva de referencia — Obligatorio 1 de Sistemas Embebidos
 
+> **Limpieza posterior19/10:** ya no existen modos alternativos ni app_prueba_*.
+> App ejecuta siempre seis tareas; el encuadre final se llama serial_linea.
+> Este cuerpo conserva el diseño original, no un inventario actual de archivos.
+> Consultar [arquitectura actual](../arquitectura-actual.md) y
+> [registro de limpieza](../pruebas/21-limpieza-version-final.md).
+
 > **Nota de cierre del repositorio — 19/10/2026:** se conserva debajo la
 > especificación original aportada por el equipo. La aplicación de seis tareas
 > ya fue implementada y el protocolo simple fue concretado por autorización

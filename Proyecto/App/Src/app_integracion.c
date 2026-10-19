@@ -1,24 +1,21 @@
 #include "app_integracion.h"
 #include "app_adquisicion.h"
 #include "app_eventos.h"
-#include "app_pruebas_config.h"
 #include "boton.h"
 #include "led.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
 #include <stddef.h>
-#if APP_MODO_UART_FINAL
 #include "app_protocolo.h"
 #include "app_uart_tx.h"
-#include "serial_prueba.h"
+#include "serial_linea.h"
 #include "uart_driver.h"
 #include <string.h>
-#endif
 
 /*4 eventos copiados. Dimension real medida en el ELF; no asumir sizeof(enum).
- * Envio sin espera, descarte contado. */
-#define EVENTOS_CAPACIDAD_LOCAL 4U
+ * Envio desde tarea con espera maxima de20ms, descarte contado al vencer. */
+#define EVENTOS_CAPACIDAD 4U
 #define PERIODO_MS 3000U
 
 volatile app_integracion_diag_t app_integracion_diag;
@@ -29,7 +26,6 @@ static led_t *s_led;
 static TaskHandle_t s_periodica_handle, s_boton_handle;
 static TaskHandle_t s_control_handle, s_led_handle;
 static app_control_estado_t s_control; /* Unico escritor operativo: Control. */
-#if APP_MODO_UART_FINAL
 static uart_driver_t *s_uart;
 static TaskHandle_t s_uart_rx_handle, s_uart_tx_handle;
 
@@ -72,7 +68,7 @@ static void tarea_uart_rx(void *argument)
         uart_rx_t byte;
         uart_status_t recibido = uart_recibir(s_uart, &byte, 20U);
         uint32_t ahora = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
-        error_linea(serial_linea_expirar_con_plazo(&linea, ahora, 200U));
+        error_linea(serial_linea_expirar(&linea, ahora));
         if (recibido == UART_OK) {
             bool ya_descartando = linea.descartar;
             serial_linea_resultado_t r = serial_linea_byte(&linea, byte.byte,
@@ -82,7 +78,8 @@ static void tarea_uart_rx(void *argument)
                 if (!app_protocolo_parsear(linea.texto, &comando)) {
                     app_integracion_diag.errores_comando++;
                     enviar_rx("ERR,COMMAND\n");
-                } else if (xQueueSend(s_eventos, &comando, 0U) != pdTRUE) {
+                } else if (xQueueSend(s_eventos, &comando,
+                           pdMS_TO_TICKS(APP_EVENTOS_ESPERA_PUBLICAR_MS)) != pdTRUE) {
                     app_integracion_diag.eventos_descartados_rx++;
                     enviar_rx("ERR,EVENT_QUEUE\n");
                 }
@@ -95,7 +92,6 @@ static void tarea_uart_rx(void *argument)
         app_integracion_diag.pila_uart_rx = uxTaskGetStackHighWaterMark(NULL);
     }
 }
-#endif
 
 static void tarea_periodica(void *argument)
 {
@@ -135,12 +131,9 @@ static void tarea_control(void *argument)
         app_evento_t evento;
         if (xQueueReceive(s_eventos, &evento, portMAX_DELAY) == pdTRUE) {
             bool cambio_led = false;
-#if APP_MODO_UART_FINAL
             char texto[UART_TX_MAX + 1U];
-#endif
             if (evento.tipo == APP_EVENTO_SENSOR) {
                 cambio_led = app_control_procesar(&s_control, &evento.datos.sensor);
-#if APP_MODO_UART_FINAL
                 enviar_control(texto, app_protocolo_medicion(&evento.datos.sensor,
                                                             texto, sizeof(texto)));
             } else if (evento.tipo == APP_CMD_ESTADO) {
@@ -156,7 +149,6 @@ static void tarea_control(void *argument)
                     app_integracion_diag.errores_config++;
                     enviar_control("ERR,THRESH\n", sizeof("ERR,THRESH\n") - 1U);
                 }
-#endif
             } else app_integracion_diag.fallos_control++;
             if (cambio_led) {
                 if (xQueueOverwrite(s_led_orden, &s_control.led) != pdPASS)
@@ -210,17 +202,15 @@ bool app_integracion_init(void)
     if (s_eventos != NULL) return false;
     app_control_iniciar(&s_control);
     app_integracion_diag.control = s_control;
-    s_eventos = xQueueCreate(EVENTOS_CAPACIDAD_LOCAL, sizeof(app_evento_t));
+    s_eventos = xQueueCreate(EVENTOS_CAPACIDAD, sizeof(app_evento_t));
     s_led_orden = xQueueCreate(1U, sizeof(app_orden_led_t));
     if (s_eventos == NULL || s_led_orden == NULL) return false;
     s_led = led_instancia();
     s_boton = boton_instancia();
     if (led_init(s_led) != LED_OK || boton_init(s_boton) != BOTON_OK ||
         !app_adquisicion_init(s_eventos)) return false;
-#if APP_MODO_UART_FINAL
     s_uart = uart_instancia();
     if (uart_init(s_uart) != UART_OK) return false;
-#endif
 
     /* Prioridades de tareas acordadas. Las IRQ conservan prioridad 5. */
     if (xTaskCreate(tarea_periodica, "periodica", 384U, NULL,
@@ -231,12 +221,10 @@ bool app_integracion_init(void)
                     tskIDLE_PRIORITY + 1U, &s_control_handle) != pdPASS ||
         xTaskCreate(tarea_led, "led", 256U, NULL,
                     tskIDLE_PRIORITY + 2U, &s_led_handle) != pdPASS) return false;
-#if APP_MODO_UART_FINAL
     if (xTaskCreate(tarea_uart_rx, "uart_rx", 384U, NULL,
                     tskIDLE_PRIORITY + 1U, &s_uart_rx_handle) != pdPASS ||
         xTaskCreate(app_uart_tx_task, "uart_tx", 256U, s_uart,
                     tskIDLE_PRIORITY + 1U, &s_uart_tx_handle) != pdPASS) return false;
-#endif
     app_integracion_diag.inicializada = true;
     return true;
 }

@@ -1,8 +1,8 @@
 # Protocolo UART de la aplicación completa
 
 Versión inicial concretada el 19/10/2026, por autorización del usuario.
-Corresponde exclusivamente a `APP_APLICACION_COMPLETA=9`. Los ensayos6/7
-conservan sus comandos temporales, que no pertenecen a este protocolo.
+Corresponde a la unica aplicacion actual de seis tareas. Los modos y
+comandos temporales de ensayo fueron retirados durante la limpieza.
 
 ## Transporte y encuadre
 
@@ -58,6 +58,10 @@ MEAS,12,350,P
 antes de llamar al driver; `mm` es la distancia válida. `origen` es `P`
 (Periódica) o `B` (Botón). No es el contador interno de capturas del driver.
 
+El campo temporal de tick de las tramas P se retiró tras la comprobación del
+usuario. Ambos orígenes usan el mismo formato; STATUS conserva la antigüedad.
+Ver [etapa22](pruebas/22-retiro-ticks-periodica.md).
+
 Se intenta publicar una trama por cada resultado recibido por Control,
 incluso si llegó atrasado y no reemplazó la medida almacenada. Por eso las
 tramas pueden tener IDs fuera de orden. El receptor debe usar el ID si quiere
@@ -67,6 +71,7 @@ reconstruir el mismo criterio de actualidad que Control.
 
 ```text
 ERR,SENSOR,<id>,<resultado>,<origen>
+ERR,SENSOR,14,4,P
 ERR,SENSOR,13,4,B
 ```
 
@@ -145,7 +150,7 @@ Sin válida, el LED permanece apagado aunque se acepte configuración.
 | --- | --- |
 | ERR,COMMAND | Gramática desconocida, número desbordado o campos inválidos. No aplica configuración. |
 | ERR,THRESH | Gramática correcta, umbrales fuera de la condición permitida. Estado intacto. |
-| ERR,EVENT_QUEUE | Comando válido que no pudo entrar en q_eventos. No llega a Control ni se aplica. |
+| ERR,EVENT_QUEUE | Comando de sintaxis válida que no pudo entrar en q_eventos tras esperar hasta20ms. No llega a Control ni se aplica. |
 | ERR,LINE_LONG | Más de63 caracteres; descarte hasta terminador. |
 | ERR,RX_LOSS | Discontinuidad del flujo detectada por el driver; descarte hasta terminador. |
 | ERR,INCOMPLETE | Línea parcial sin progreso durante200ms; descarte hasta terminador. |
@@ -154,9 +159,15 @@ Sin válida, el LED permanece apagado aunque se acepte configuración.
 ## Copias, límites y saturación
 
 `q_eventos`:4 eventos copiados; resultados de sensor y comandos comparten FIFO.
-Publicar no espera. Un resultado descartado no actualiza Control ni produce
+Publicar espera hasta20ms si está llena; si hay lugar es inmediato. Bloquea
+la tarea productora, sin sondeo. Un resultado descartado al vencer no actualiza Control ni produce
 telemetría; el productor cuenta el fallo. Un comando descartado intenta
 responder ERR,EVENT_QUEUE. No hay reserva de lugares por productor.
+
+Los20ms se aplican a sensor y comandos. En el sensor son adicionales al
+presupuesto de lectura200ms y ocurren después de liberar su mutex. No cambian
+el plazo de línea200ms ni los límites de las colas. Ver
+[justificación y pruebas](pruebas/19-eventos-espera-acotada.md).
 
 TX:4 tramas copiadas de hasta96bytes; Control y RX envían con espera0. Si la
 cola está llena, se pierde la trama y se incrementa el contador del productor.
@@ -174,5 +185,5 @@ descartes RX hacia eventos y fallos de envío Control/RX. El driver UART conserv
 sus propios contadores de recepción/transmisión. Son observación por debugger,
 no canales de comunicación entre tareas ni parte de STATUS en esta versión.
 
-Implementación: `app_protocolo.c` (gramática/formato), `serial_prueba.c`
-(encuadre compartido), `app_integracion.c` (RX/Control) y `app_uart_tx.c`.
+Implementación: `app_protocolo.c` (gramática/formato), `serial_linea.c`
+(encuadre final), `app_integracion.c` (RX/Control) y `app_uart_tx.c`.

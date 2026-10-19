@@ -1,4 +1,4 @@
-"""Ejecuta app_init del ELF modo8/9: kernel/heap reales, funciones de port simuladas.
+"""Ejecuta app_init del ELF de la aplicacion final: kernel/heap reales, funciones de port simuladas.
 No inicia scheduler, no mide hardware ni comprueba preempcion.
 """
 import argparse
@@ -43,12 +43,11 @@ with args.elf.open('rb') as stream:
                 if member.tag=='DW_TAG_member' and 'DW_AT_data_member_location' in member.attributes:
                     members[name,member.attributes['DW_AT_name'].value.decode()]=member.attributes['DW_AT_data_member_location'].value
 if 'app_integracion_init' not in symbols:
-    raise SystemExit('Se requiere un ELF del modo8 o9')
-completa='s_uart_rx_handle' in symbols
+    raise SystemExit('Se requiere un ELF de la aplicacion final')
 stubs={symbols[name] & ~1: value for name,value in (
     ('port_us015_init',1),('port_boton_init',1),
     ('port_boton_pulsado',0),('port_led_write',0))}
-if completa: stubs[symbols['port_uart_init'] & ~1]=1
+stubs[symbols['port_uart_init'] & ~1]=1
 def hook(emulator,address,size,data):
     if address in stubs:
         emulator.reg_write(UC_ARM_REG_R0,stubs[address])
@@ -87,10 +86,10 @@ default_handle=call('osThreadCreate',descriptor,0)
 check(default_handle!=0)
 check(field(default_handle,'tskTaskControlBlock','uxPriority')==3)
 check(call('app_init')==1)
-check(read('uxCurrentNumberOfTasks')==(7 if completa else 5))
+check(read('uxCurrentNumberOfTasks')==7)
 handles=[('s_periodica_handle',2),('s_boton_handle',3),
-         ('s_control_handle',1),('s_led_handle',2)]
-if completa: handles += [('s_uart_rx_handle',1),('s_uart_tx_handle',1)]
+         ('s_control_handle',1),('s_led_handle',2),
+         ('s_uart_rx_handle',1),('s_uart_tx_handle',1)]
 for handle,priority in handles:
     check(field(read(handle),'tskTaskControlBlock','uxPriority')==priority)
 check(field(read('s_eventos'),'QueueDefinition','uxLength')==4)
@@ -99,13 +98,12 @@ event_size=field(read('s_eventos'),'QueueDefinition','uxItemSize')
 print(f'Cola eventos: elemento {event_size} bytes; estructura RTOS {sizes["QueueDefinition"]} bytes.')
 check(event_size==32)
 check(field(read('s_led_orden'),'QueueDefinition','uxItemSize')==4)
-if completa:
-    tx=field(symbols['s_uart'],'uart_driver','tx')
-    rx=field(symbols['s_uart'],'uart_driver','rx')
-    check(field(tx,'QueueDefinition','uxLength')==4)
-    check(field(tx,'QueueDefinition','uxItemSize')==98)
-    check(field(rx,'QueueDefinition','uxLength')==64)
-    check(field(rx,'QueueDefinition','uxItemSize')==8)
+tx=field(symbols['s_uart'],'uart_driver','tx')
+rx=field(symbols['s_uart'],'uart_driver','rx')
+check(field(tx,'QueueDefinition','uxLength')==4)
+check(field(tx,'QueueDefinition','uxItemSize')==98)
+check(field(rx,'QueueDefinition','uxLength')==64)
+check(field(rx,'QueueDefinition','uxItemSize')==8)
 free=call('xPortGetFreeHeapSize')
 check(free==read('app_heap_libre_tras_init_bytes') and free>0)
 minimum=call('xPortGetMinimumEverFreeHeapSize')

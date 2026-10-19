@@ -4,17 +4,18 @@
 #include "task.h"
 #include "boton.h"
 #include "led.h"
+#include "uart_driver.h"
 #include <string.h>
 #include <setjmp.h>
 
 volatile uint32_t test_checks, test_failed_line;
 #define CHECK(x) do { ++test_checks; if (!(x) && !test_failed_line) test_failed_line=__LINE__; } while (0)
 static jmp_buf salida;
-static void (*tareas[4])(void *);
+static void (*tareas[6])(void *);
 static unsigned creadas, colas, paso, ordenes, prender, apagar, toggle;
 static unsigned periodicidad, lecturas_boton;
 static unsigned modo; /* 0 control, 1 LED, 2 boton, 3 periodica */
-static int eventos, led_cola, led_dev, boton_dev;
+static int eventos, led_cola, led_dev, boton_dev, uart_dev;
 static TickType_t ahora;
 static bool fallo_led;
 static app_orden_led_t buzon[4];
@@ -33,10 +34,10 @@ QueueHandle_t xQueueCreate(UBaseType_t longitud, UBaseType_t tam)
 BaseType_t xTaskCreate(void (*fn)(void *), const char *nombre, uint16_t pila,
                       void *arg, UBaseType_t prioridad, void *handle)
 {
-    const char *nombres[]={"periodica", "boton", "control", "led"};
-    const unsigned prioridades[]={2U, 3U, 1U, 2U};
-    const unsigned pilas[]={384U, 384U, 384U, 256U};
-    CHECK(creadas<4U && arg==NULL);
+    const char *nombres[]={"periodica", "boton", "control", "led", "uart_rx", "uart_tx"};
+    const unsigned prioridades[]={2U, 3U, 1U, 2U, 1U, 1U};
+    const unsigned pilas[]={384U, 384U, 384U, 256U, 384U, 256U};
+    CHECK(creadas<6U && arg==(creadas==5U ? &uart_dev : NULL));
     CHECK(strcmp(nombre,nombres[creadas])==0);
     CHECK(prioridad==prioridades[creadas] && pila==pilas[creadas]);
     tareas[creadas++]=fn;
@@ -53,6 +54,17 @@ bool app_adquisicion_ejecutar(app_origen_t origen)
 }
 led_t *led_instancia(void) { return (led_t *)&led_dev; }
 boton_t *boton_instancia(void) { return (boton_t *)&boton_dev; }
+uart_driver_t *uart_instancia(void) { return (uart_driver_t *)&uart_dev; }
+uart_status_t uart_init(uart_driver_t *dev)
+{ CHECK(dev==(uart_driver_t *)&uart_dev); return UART_OK; }
+uart_status_t uart_enviar(uart_driver_t *dev, const uint8_t *b, uint16_t n, uint32_t ms)
+{ CHECK(dev==(uart_driver_t *)&uart_dev && b!=NULL && n>0 && n<=UART_TX_MAX && ms==0); return UART_OK; }
+uart_status_t uart_activar_rx(uart_driver_t *dev)
+{ (void)dev; CHECK(false); return UART_ERR_STATE; }
+uart_status_t uart_recibir(uart_driver_t *dev, uart_rx_t *b, uint32_t ms)
+{ (void)dev; (void)b; (void)ms; CHECK(false); return UART_TIMEOUT; }
+uart_status_t uart_procesar_tx(uart_driver_t *dev, uint32_t ms)
+{ (void)dev; (void)ms; CHECK(false); return UART_TIMEOUT; }
 led_status_t led_init(led_t *dev) { CHECK(dev==(led_t *)&led_dev); return LED_OK; }
 boton_status_t boton_init(boton_t *dev) { CHECK(dev==(boton_t *)&boton_dev); return BOTON_OK; }
 led_status_t led_prender(led_t *dev) { CHECK(dev==(led_t *)&led_dev); ++prender; return LED_OK; }
@@ -62,6 +74,7 @@ TickType_t xTaskGetTickCount(void) { return ahora; }
 size_t xPortGetMinimumEverFreeHeapSize(void) { return 1000U; }
 UBaseType_t uxTaskGetStackHighWaterMark(void *t) { CHECK(t==NULL); return 100U; }
 void vTaskSuspend(TaskHandle_t t) { CHECK(t==NULL); longjmp(salida, 2); }
+void vTaskDelay(TickType_t n) { (void)n; CHECK(false); }
 void vTaskDelayUntil(TickType_t *referencia, TickType_t periodo)
 {
     CHECK(modo==3U && periodo==3000U);
@@ -85,6 +98,8 @@ BaseType_t xQueueOverwrite(QueueHandle_t q, const void *dato)
     buzon[ordenes++]=*(const app_orden_led_t *)dato;
     return pdPASS;
 }
+BaseType_t xQueueSend(QueueHandle_t q, const void *dato, TickType_t espera)
+{ (void)q; (void)dato; (void)espera; CHECK(false); return pdFALSE; }
 BaseType_t xQueueReceive(QueueHandle_t q, void *dato, TickType_t espera)
 {
     if (modo==0U) {
@@ -117,7 +132,7 @@ BaseType_t xQueueReceive(QueueHandle_t q, void *dato, TickType_t espera)
 int test_main(void)
 {
     CHECK(app_integracion_init());
-    CHECK(creadas==4U && colas==2U && app_integracion_diag.inicializada);
+    CHECK(creadas==6U && colas==2U && app_integracion_diag.inicializada);
     CHECK(!app_integracion_init());
     modo=0U;
     if (setjmp(salida)==0) tareas[2](NULL);

@@ -28,9 +28,9 @@ if compiler is None:
 sources = {
     'control': ['app_control.c'],
     'adquisicion': ['app_adquisicion.c'],
-    'tareas': ['app_control.c', 'app_integracion.c'],
-    'protocolo': ['app_control.c', 'app_protocolo.c', 'serial_prueba.c'],
-    'final': ['app_control.c', 'app_integracion.c', 'app_protocolo.c', 'serial_prueba.c', 'app_uart_tx.c'],
+    'tareas': ['app_control.c', 'app_integracion.c', 'app_protocolo.c', 'serial_linea.c', 'app_uart_tx.c'],
+    'protocolo': ['app_control.c', 'app_protocolo.c', 'serial_linea.c'],
+    'final': ['app_control.c', 'app_integracion.c', 'app_protocolo.c', 'serial_linea.c', 'app_uart_tx.c'],
 }
 with tempfile.TemporaryDirectory(prefix='app-test-') as temp:
     temp = Path(temp)
@@ -44,7 +44,6 @@ with tempfile.TemporaryDirectory(prefix='app-test-') as temp:
                 'Proyecto/Drivers/led/Inc', 'Proyecto/Drivers/boton/Inc', 'Proyecto/Drivers/uart/Inc'):
         cmd += ['-I'+str(root/inc)]
     cmd += [str(here/('test_'+args.suite+'.c'))]
-    cmd += ['-DAPP_PRUEBA_ACTIVA='+('9' if args.suite=='final' else '8')]
     cmd += [str(root/'Proyecto/App/Src'/source) for source in sources[args.suite]]
     cmd += ['-Wl,--start-group', '-lc', '-lgcc', '-lnosys', '-Wl,--end-group', '-o', str(elf)]
     subprocess.run(cmd, check=True)
