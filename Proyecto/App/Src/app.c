@@ -10,6 +10,9 @@ TaskHandle_t app_led_task_handle;
 TaskHandle_t app_sensor_task_handle;
 TaskHandle_t app_boton_task_handle;
 TaskHandle_t app_uart_task_handle;
+#if APP_MODO_INTEGRACION
+#include "app_integracion.h"
+#endif
 #if APP_PRUEBA_CON_UART
 #include "app_prueba_uart.h"
 #endif
@@ -28,6 +31,9 @@ TaskHandle_t app_uart_task_handle;
 bool app_init(void)
 {
     /* Inicializar una vez, antes de que arranque el scheduler. */
+#if APP_MODO_INTEGRACION
+    if (!app_integracion_init()) return false;
+#endif
 #if APP_PRUEBA_CON_UART
     if (!app_prueba_uart_init()) return false;
 #endif

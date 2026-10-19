@@ -1,4 +1,43 @@
-# Estado vigente — 17/10/2026, migración y sincronización
+# Estado vigente — 19/10/2026, integración local de la arquitectura
+
+El usuario aportó docs/referencias/arquitectura-acordada.md y después
+docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md y autorizó empezar el
+código por etapas. El segundo documento cambia prioridades de tareas y
+descarta un segundo mutex en App y encolados indefinidos. Se sigue esa revisión:
+Botón3, Periódica/LED2, Control/RX/TX1; IRQ actuales5 conservadas.
+
+Etapas A/B: nuevo modo APP_INTEGRACION_LOCAL=8, con Periódica, Botón, Control y
+LED. Default todavía APP_PRUEBA_TODO_UART=7. app.c selecciona los grupos de
+tareas de forma excluyente. El modo8 hace primera lectura al comenzar y luego
+cada3s con vTaskDelayUntil; el botón llama la misma rutina de adquisición con
+el mutex del driver, sin calendario compartido ni otra exclusión en App.
+Cola FIFO4 de eventos copiados (32bytes/evento), encolado sin espera y fallo
+contabilizado por productor; buzón LED1 con overwrite. Capacidad local, a
+reevaluar con UART. Control es único dueño del estado: última válida y último
+intento separados, orden de admisión numerado por App, errores no borran
+distancia/frecuencia. Valores iniciales200/600mm y100/250/1000ms entre toggles.
+
+Ver docs/pruebas/16-integracion-local.md. Verificación nueva: ARM con dobles,
+Control93/adquisición26/tareas101 checks, todos pasaron; regresiones sensor72+62,
+botón50+15 y cuatro ports pasaron. Ocho modos App Werror y control de capas
+pasaron. Builds aislados GCC Debug en build/verificacion-integracion, sin
+modificar Debug/Obligatorio.elf: modo7 text38884/data192/bss15776; modo8
+text31684/data16/bss15488, sin errores ni warnings. No son builds nuevos del
+usuario en CubeIDE. Banco del ELF8 con kernel/heap reales y cuatro funciones
+de hardware simuladas:10 checks, cuatro tareas App más defaultTask previa al
+scheduler,3984bytes heap libres. No valida scheduler, ondas, pila ni hardware.
+
+Próximo: revisar y ensayar A/B con el usuario antes de etapa C; integrar RX/TX
+final, quitar creación de tarea del driver UART y dimensionar seis tareas.
+El último documento todavía deja gramática STATUS/ACK/ERR, parámetros de parser,
+capacidades y valores de producto pendientes; no inventar acuerdos definitivos.
+No se cargó firmware ni se operaron placas. El usuario pidió guardar esta etapa
+en un commit local; no se solicitó push.
+El archivo .settings/stm32cubeide.project.prefs ya tenía cambios locales y no se
+tocó; tools/esp8266/README.md conserva la aclaración previa del error COM.
+
+---
+# Estado anterior — 17/10/2026, migración y sincronización
 
 Leer este bloque antes del historial de abajo y de estados antiguos en AGENTS/README.
 

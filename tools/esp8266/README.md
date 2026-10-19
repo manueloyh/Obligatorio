@@ -4,6 +4,22 @@ PC/monitor serial <-> USB del NodeMCU <-> SoftwareSerial <-> USART2 de STM32.
 El firmware STM32 no cambia. Este sketch es una herramienta externa de prueba;
 no es un driver de la STM32 ni interpreta sus comandos. No usa Wi-Fi.
 
+## Que archivo abrir
+
+Para comunicar el monitor serial con la STM32, abrir
+`puente_uart/puente_uart.ino`. El sketch `prueba_us015_esp/prueba_us015_esp.ino`
+es un ensayo independiente con el sensor conectado al ESP en D1/D2; no sirve
+como puente y requiere otro cableado.
+
+Si la carga muestra `could not open port` y `FileNotFoundError`, comprobar
+el puerto USB antes de cambiar el codigo: la compilacion puede haber terminado
+correctamente aunque Windows no tenga disponible el puerto seleccionado.
+En Administrador de dispositivos, el CP210x debe aparecer sin advertencias
+y con un puerto COM activo. El codigo 10 indica que el dispositivo no pudo
+iniciarse. Reconectar el USB y comprobar de nuevo; si persiste, probar otro
+cable de datos/puerto y revisar el controlador. No asumir que el numero COM
+es el mismo en todas las PCs o despues de reconectar.
+
 ## Conexiones
 
 | NodeMCU | STM32 Blue Pill |

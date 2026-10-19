@@ -2,6 +2,26 @@
 
 Leer primero el bloque «Estado vigente» de CONTINUAR.md y SINCRONIZAR.md. El historial de abajo contiene etapas ya sustituidas.
 
+## Arquitectura de aplicación vigente - 19/10/2026
+
+Para integrar la aplicación, leer docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md
+y docs/referencias/arquitectura-acordada.md. El primero fue aportado después y
+sustituye las prioridades de tareas anteriores: Botón3, Periódica2, LED2,
+Control1, RX1 y TX1. Las IRQ siguen en5; no aplicar la propuesta UART/EXTI6.
+No crear otro mutex de sensor en App ni bloquear indefinidamente los encolados.
+El usuario autorizó comenzar la implementación, por etapas, en esta sesión.
+
+Etapas locales A/B implementadas en modo APP_INTEGRACION_LOCAL=8, todavía
+seleccionable: el default continúa TODO_UART=7. Crea Periódica/Botón/Control/LED,
+sin ejecutar ensayos al mismo tiempo. UART final y traslado de su tarea TX a App
+son etapa C pendiente; no afirmar que existen seis tareas finales ya integradas.
+El identificador de intento se asigna al admitir cada solicitud en App; Control
+ordena último intento y última válida por separado, incluyendo errores y wrap.
+Sin otro mutex de sensor, sin cambiar drivers, ports, IOC ni prioridades IRQ.
+Ver docs/pruebas/16-integracion-local.md para código, parámetros iniciales,
+builds y pruebas simuladas. El sensor simplificado conserva su confirmación
+previa en placa; el modo de integración nuevo aún no tiene prueba física.
+
 ## Revisión docente vigente del plan - 17/10/2026
 
 Leer docs/referencias/arquitectura-revisada-v2.pdf. arquitectura-base.pdf está DEPRECATED y el original se conserva en docs/referencias/historico/.

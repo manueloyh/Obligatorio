@@ -5,6 +5,18 @@ con FreeRTOS. La aplicación final de control por rangos,
 lectura adicional por botón y protocolo UART final todavía no está integrada.
 Hay comandos temporales de diagnóstico, acordados con el usuario.
 
+## Integración de arquitectura - 19/10/2026
+
+El diseño de aplicación más reciente está en
+[Arquitectura_FreeRTOS_Obligatorio1.md](docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md).
+Se implementó una primera etapa seleccionable con Periódica, Botón, Control y
+LED por rangos, sin UART final ni cambios de drivers/ports. El default sigue
+siendo el ensayo TODO_UART. Ver [cómo seleccionar y probar el modo8](docs/pruebas/16-integracion-local.md).
+La integración local compila y pasa pruebas simuladas; todavía no se probó en
+placa. Las confirmaciones físicas del sensor, botón y LED previos se conservan.
+Las prioridades de tareas de este diseño sustituyen la propuesta del plan17/10;
+las prioridades de interrupción permanecen en5.
+
 ## Plan vigente
 
 Ver [plan revisado v2](docs/referencias/arquitectura-revisada-v2.pdf), 17/10/2026: propiedad de pines según aclaración de Nacho y propuesta de prioridades para favorecer adquisición. El plan v1 está DEPRECATED. Las prioridades nuevas son propuestas, todavía no aplicadas al firmware.
