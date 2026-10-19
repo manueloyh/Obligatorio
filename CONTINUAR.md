@@ -1,7 +1,12 @@
 # Estado vigente — 19/10/2026, sólo aplicación final
 
-Pedido de cierre: commit y push de los cambios pendientes. Se retiró el
-diagnóstico de tick tras la comprobación del usuario.
+Pedido actual: guardar y publicar la actualización documental en una rama nueva,
+docs/arquitectura-funcionamiento-protocolo, creada desde322ef32.
+Los tres documentos se contrastaron con fuentes reales: responsabilidades,
+tareas/colas, secuencias, campos, gramática, errores, saturación y recuperación.
+Sólo cambió documentación; se revisaron enlaces, ejemplos y formato. No se
+repitieron builds ni pruebas de firmware por esta edición documental.
+Se retiró previamente el diagnóstico de tick tras la comprobación del usuario.
 Se conserva la limpieza: app_init llama siempre app_integracion_init. Se retiraron selector
 app_pruebas_config.h, nueve modos, cuatro módulos app_prueba_*, comandos
 temporales y sketch de sensor directo del ESP. El puente UART se conserva.
@@ -41,8 +46,9 @@ cualitativa del usuario, sin matriz/precisión/duración inventadas. Pendientes:
 comprobar aplicación completa en placa, pilas/heap bajo carga y tiempos reales.
 No reintroducir recuperaciones especulativas del sensor.
 
-Git: C:/Dev/Obligatorio, feature/arquitectura-freertos. Este cierre reúne la
-espera20ms, limpieza y retiro del tick sobre62094f2. Consultar git log y la
-rama remota para verificar el identificador publicado. Preferencias
+Git: C:/Dev/Obligatorio, rama actual docs/arquitectura-funcionamiento-protocolo.
+Base publicada322ef32 en feature/arquitectura-freertos: espera20ms, limpieza y
+retiro del tick. Este cierre documental se publica en la rama nueva; consultar
+git log y la rama remota para identificar el commit de documentación. Preferencias
 .settings/stm32cubeide.project.prefs tienen cambios personales y se conservan
 fuera del cambio. Drivers/Core/IOC/linker/configuración compartida sin modificar.

@@ -1,160 +1,227 @@
 # Arquitectura implementada
 
-Estado del 19/10/2026. Describe el código de la rama
-`feature/arquitectura-freertos`. Se ejecuta siempre la aplicacion final de seis tareas; no hay modos alternativos.
-La especificación de diseño original está en
-[arquitectura_freertos_completa.md](referencias/arquitectura_freertos_completa.md);
-el [informe de implementación](referencias/informe_codex_contraste_arquitectura.md)
-registra cómo se concretaron sus puntos abiertos.
+Actualizado el 19/10/2026 contra la aplicación publicada en `322ef32`,
+rama `feature/arquitectura-freertos`. Existe una sola aplicación final
+de seis tareas. La limpieza retiró selector, modos alternativos, app_prueba_*
+y comandos temporales. Los bancos automatizados de tests/ siguen separados
+del firmware. Esta revisión documental no cambia código ni prioridades.
 
-La limpieza dejó siete fuentes App y retiró ensayos/selector/comandos temporales.
-El encuadre final se llama serial_linea. Ver [registro21](pruebas/21-limpieza-version-final.md).
+Para usar el sistema: [funcionamiento](funcionamiento-actual.md).
+Para interpretar el enlace: [protocolo UART](protocolo-uart.md).
+El [diseño original](referencias/arquitectura_freertos_completa.md) y el
+[informe de contraste](referencias/informe_codex_contraste_arquitectura.md)
+conservan decisiones y antecedentes; este documento describe los fuentes actuales.
 
-El equipo sustituyó físicamente el US-015 por un **HC-SR04** y reportó una
-mejora notable. La auditoría encontró compatible el protocolo de disparo y
-captura existente. Por decisión del usuario, **no se modifica el driver**:
-conserva nombre `us015`, API, port y códigos. No se cambia ninguna tarea,
-cola, prioridad ni política de recuperación por el reemplazo.
-Ver [auditoría y alcance de esa observación](pruebas/18-hc-sr04-compatibilidad.md).
+## 1. Organización y límites de las capas
 
-## Capas y propiedad
-
-```text
+~~~text
+Core: arranque e inicialización generada
 Proyecto/App → API pública del driver → port STM32 → HAL/registros
-```
+~~~
 
-App no incluye HAL ni main.h, ni opera pines/handles. Los ports conocen
-la plataforma y usan los handles generados en Core. `Drivers/` contiene
-bibliotecas de ST; los drivers propios están en `Proyecto/Drivers/`.
+App decide cuándo medir, qué estado conservar y qué comunicar. Los drivers
+resuelven operaciones y sincronización de cada dispositivo. Los ports conocen
+pines, periféricos y handles de Core. App no incluye HAL/main.h ni opera
+hardware directamente. Los headers públicos no exponen handles HAL.
 
-| Módulo propio | Quién lo ejecuta | Qué recibe / qué entrega |
+Drivers/ contiene las bibliotecas de ST y CMSIS; Proyecto/Drivers contiene
+los cuatro drivers propios. Middlewares/ contiene FreeRTOS y su adaptación
+CMSIS_V1. Los ports actuales no necesitan main.h; la aclaración docente permite
+dependencias de plataforma por módulo, no obliga a agregar una capa board.h.
+
+| Fuente App | Quién la ejecuta | Qué recibe, espera y entrega |
 | --- | --- | --- |
-| app.c | Arranque | Inicia siempre la aplicacion final e informa fallo de init. |
-| app_integracion.c | Arranque y tareas finales | Crea recursos, conecta eventos, estado, LED y UART. |
-| app_adquisicion.c | Periódica o Botón | Asigna ID de solicitud, llama al driver y copia resultado a q_eventos. |
-| app_control.c | Control, tras inicialización previa al scheduler | Procesa resultados/configuración; conserva última válida y calcula orden LED. |
-| app_protocolo.c | RX y Control | Sintaxis estricta y tramas de respuesta; no mide ni opera hardware. |
-| serial_linea.c | UART RX | Encuadra bytes en lineas con plazo200ms. |
-| app_uart_tx.c | UART TX | Ejecuta repetidamente una operación de transmisión del driver. |
-| us015 / port_us015 | Lectores / ISR TIM1 | Transacción exclusiva, disparo TIM3 y captura ECHO TIM1. |
-| boton / port_boton | Botón / ISR EXTI | Pulsación estable, sin autorrepetición ni historial. |
-| led / port_led | LED | Encender, apagar o alternar PB12. |
-| uart_driver / port_uart_driver | RX, TX, productores / ISR UART | Copias TX, bytes RX, sincronización por interrupciones. |
+| app.c | main, antes del scheduler | Inicia la aplicación y registra una foto del heap libre. Devuelve éxito/fallo. |
+| app_integracion.c | Arranque y cinco bucles de tareas | Crea recursos/tareas y conecta resultados, comandos, Control y LED. |
+| app_adquisicion.c | Periódica o Botón | Asigna ID, espera al driver y copia resultado a q_eventos. |
+| app_control.c | Inicialización y luego exclusivamente Control | Conserva estado/configuración y calcula la orden LED; no espera hardware. |
+| app_protocolo.c | RX para sintaxis; Control para respuestas | Convierte texto a comandos y estado/eventos a tramas. |
+| serial_linea.c | RX | Acumula bytes, limita longitud/plazo y entrega líneas o errores de encuadre. |
+| app_uart_tx.c | Tarea TX | Ejecuta repetidamente una transmisión del driver, esperando cola y fin por interrupción. |
 
-Los drivers no crean tareas. El estado funcional de Control es privado;
-`app_integracion_diag` y otros diagnósticos son observación para debugger,
-no un canal entre módulos. Control es su único escritor durante la operación.
+Los drivers no crean tareas. Sus estados son privados y sus instancias
+se obtienen mediante API. Las variables de diagnóstico son fotos para el
+debugger; ninguna tarea las usa como canal principal de comunicación.
 
-## Seis tareas funcionales
+## 2. Arranque y propiedad del estado
 
-| Tarea | Prioridad nativa | Pila reservada, palabras | Espera / trabajo |
+main configura reloj, GPIO, TIM1, TIM3 y USART2; crea la defaultTask CMSIS
+y llama app_init antes de osKernelStart. app_integracion_init inicializa
+Control, crea q_eventos/q_led, inicializa LED, botón, adquisición y UART,
+y crea las seis tareas. Un fallo retorna hasta main y conduce a Error_Handler;
+no hay arranque parcial con reintentos.
+
+Al arrancar, Control no tiene medida ni intento; usa umbrales 200/600 mm y
+orden LED 0. UART sólo arma recepción desde la tarea RX, con scheduler activo.
+defaultTask se elimina al ejecutarse. Idle usa reserva estática.
+
+| Recurso o estado | Dueño operativo |
+| --- | --- |
+| Último intento, última válida y umbrales | Control; las otras tareas envían copias de eventos. |
+| Calendario periódico | Periódica; Botón no lo modifica. |
+| ID de solicitudes | Adquisición común, incremento protegido por sección crítica breve. |
+| Transacción del sensor | Driver us015; mutex privado durante la operación completa. |
+| Nivel y temporización del LED | Tarea LED mediante API del driver. |
+| Encuadre de comandos | Tarea RX y su estructura local. |
+| Transmisión UART | Tarea TX como único consumidor de tramas copiadas. |
+
+## 3. Tareas, prioridades y bloqueos
+
+Las seis tareas se crean en app_integracion_init, al final de
+[app_integracion.c](../Proyecto/App/Src/app_integracion.c). Una prioridad
+nativa mayor tiene precedencia entre tareas listas; las esperas permiten
+ejecutar a las demás.
+
+| Tarea | Prioridad | Pila, palabras | Trabajo y espera normal |
 | --- | ---: | ---: | --- |
-| Botón | 3 | 384 | Espera pulsación; tras antirrebote ejecuta una adquisición adicional. |
-| Periódica | 2 | 384 | Primera lectura inmediata; calendario de3000ms con vTaskDelayUntil. |
-| LED | 2 | 256 | Espera orden o vencimiento del semiperíodo; único escritor del LED. |
-| Control | 1 | 384 | Consume q_eventos; procesa medida/error/comando y publica LED/TX. |
-| UART RX | 1 | 384 | Activa RX desde tarea, espera bytes hasta20ms, encuadra y parsea. |
-| UART TX | 1 | 256 | Espera trama hasta1000ms y finalización IT hasta250ms adicionales. |
+| Botón | 3 | 384 | Espera pulsación hasta 1000 ms, con antirrebote de 30 ms; llama a adquisición. |
+| Periódica | 2 | 384 | Adquiere al comenzar y usa vTaskDelayUntil con período de 3000 ms. |
+| LED | 2 | 256 | Espera orden o vencimiento de semiperíodo; si está apagado espera indefinidamente una orden. |
+| Control | 1 | 384 | Espera indefinidamente q_eventos; actualiza estado y publica LED/TX. |
+| UART RX | 1 | 384 | Activa/rearma RX, espera bytes hasta 20 ms, encuadra, parsea y publica comandos. |
+| UART TX | 1 | 256 | Espera trama hasta 1000 ms; si hay una, espera fin IT hasta 250 ms adicionales. |
 
-Las pilas suman2048palabras,8192bytes. Sus márgenes reales siguen pendientes
-de medición. La tarea CMSIS defaultTask es transitoria:128palabras,
-prioridad nativa3 y autoeliminación existente. Idle tiene reserva estática.
-No son tareas funcionales adicionales del diseño de seis tareas.
+Las pilas reservan 2048 palabras de 4 bytes: 8192 bytes, sin contar TCBs,
+defaultTask ni Idle. defaultTask es transitoria, prioridad nativa 3 y
+128 palabras; no es una séptima función de la aplicación. Los márgenes
+reales de pila necesitan medición bajo carga.
 
-IRQ sensor/UART/botón permanecen en5. NVIC efectivo3bits, tick del kernel
-en prioridad7, límite FromISR5 y configASSERT conservado. No confundir
-prioridades de tareas con prioridades NVIC.
+Las ISR de sensor, botón y UART permanecen en prioridad NVIC 5. El proyecto
+usa 3 bits efectivos de prioridad, tick del kernel en 7 y límite FromISR 5.
+En NVIC un número menor tiene mayor urgencia; esta escala es distinta de la
+de tareas. Se conserva configASSERT y no se usan prioridades 0–4 en ISR que
+llaman FreeRTOS.
 
-## Flujo y comunicaciones
+## 4. Flujo de datos y sincronización
 
-```mermaid
+~~~mermaid
 flowchart LR
   P[Periódica] --> A[Adquisición común]
   B[Botón] --> A
-  A --> S[Driver sensor con mutex privado]
-  A --> Q[q_eventos]
-  R[UART RX: líneas y comandos] --> Q
-  Q --> C[Control: estado/configuración]
-  C --> L[q_led: overwrite]
+  A --> S[Driver sensor: mutex y espera de captura]
+  S --> A
+  A --> E[q_eventos: resultados y comandos]
+  R[UART RX: encuadre y parser] --> E
+  E --> C[Control: estado y umbrales]
+  C --> L[q_led: orden vigente]
   L --> T[Tarea LED]
-  C --> X[Cola TX del driver]
+  C --> X[Cola TX: tramas copiadas]
   R --> X
   X --> U[Tarea UART TX]
-```
+~~~
 
-| Canal | Capacidad | Elemento real del ELF ARM | Política |
+La ISR del sensor entrega un resultado mínimo por su cola interna de fin;
+el lector despertado convierte y valida. EXTI despierta al driver del botón,
+que confirma estabilidad en tarea. La ISR UART encola bytes/secuencias RX
+y señala fin TX; no interpreta comandos ni modifica el estado de Control.
+
+| Canal | Capacidad | Elemento del ELF ARM | Política |
 | --- | ---: | ---: | --- |
-| q_eventos | 4 | 32bytes | Resultado o comando copiado; espera máxima20ms, descarte contado al vencer. |
-| q_led | 1 | 4bytes | Semiperíodo;0 es OFF; overwrite de orden vigente. |
-| Cola TX del driver | 4 | 98bytes | Longitud y hasta96bytes de trama copiada. |
-| Cola RX del driver | 64 | 8bytes | Byte y secuencia para detectar discontinuidad. |
-| Cola interna de fin de sensor | 1 | Tipo port_eco_t | Resultado mínimo de ISR a lector; transacción protegida por mutex. |
+| q_eventos | 4 | 32 bytes | FIFO compartida, copia de resultado/comando, espera de publicación hasta 20 ms. |
+| q_led | 1 | 4 bytes | Sobrescritura de la orden actual; no historial. |
+| TX del driver | 4 | 98 bytes | Longitud y hasta 96 bytes útiles; productores con espera 0. |
+| RX del driver | 64 | 8 bytes | Byte más secuencia; ISR sin espera. |
+| Fin de captura del sensor | 1 | sizeof(port_eco_t) | ISR → lector; sólo una transacción armada por el mutex. |
 
-Los tamaños dependen del ABI: se comprobaron en el ELF, sin suponer tamaño
-de enum. No hay espera indefinida al publicar eventos/tramas. Si un resultado
-se pierde, Control no lo conoce; si un comando no entra, no se aplica y RX
-intenta responder ERR,EVENT_QUEUE. Una respuesta también puede perderse por
-TX llena. No hay reintento ni garantía de entrega frente a ráfagas.
+Los tamaños dependen del ABI y se verificaron en el ELF; no se deducen del
+tamaño supuesto de un enum. Cada cola añade estructura FreeRTOS y sobrecarga
+del asignador: el producto capacidad × elemento sólo mide almacenamiento.
 
-La espera de eventos usa APP_EVENTOS_ESPERA_PUBLICAR_MS=20 en app_eventos.h.
-Sólo bloquea si la cola está llena y termina antes si Control libera espacio.
-El sensor ya liberó su mutex; los20ms son adicionales a su presupuesto200ms.
-TX mantiene envío0 y el buzón LED mantiene overwrite. Ver la justificación y
-pruebas de la [etapa19](pruebas/19-eventos-espera-acotada.md).
+### Por qué estas capacidades
 
-## Adquisición, actualidad y estado
+q_eventos guarda una ráfaga corta de resultados de las dos lectoras y
+comandos, sin reservar lugares por productor. Cuatro elementos no garantizan
+absorber una tasa de comandos ilimitada. La espera de 20 ms permite que Control
+libere espacio sin una espera indefinida; si vence, se pierde el evento y
+el productor cuenta el fallo. Se define en APP_EVENTOS_ESPERA_PUBLICAR_MS.
 
-Botón y Periódica llaman la misma rutina y usan el único mutex del sensor.
-No hay mutex adicional en App ni cola de solicitudes de medición. Botón no
-reinicia el calendario periódico ni acumula pulsaciones mientras mide.
+q_led sólo necesita la orden vigente: reproducir órdenes antiguas atrasaría
+la indicación. TX conserva cuatro tramas completas para desacoplar productores
+del enlace lento y evitar compartir sus buffers locales. RX conserva 64 bytes
+con secuencia para absorber retrasos cortos de la tarea y detectar huecos.
+Estas capacidades requieren validación de saturación con la carga real;
+no constituyen una prueba matemática de ausencia de pérdidas.
 
-Cada solicitud recibe un ID uint32 antes de entrar al driver. Control compara
-IDs con aritmética modular y separación menor a2^31 solicitudes. La actualidad
-es **orden de solicitud**, no instante del pulso ni orden de llegada de eventos.
-Guarda por separado último intento y última válida, incluidos sus orígenes.
-Una válida atrasada puede completar el cache sin borrar un error más reciente.
+Si se pierde un resultado, Control no lo conoce y no produce su telemetría.
+Si un comando no entra, no se aplica y RX intenta enviar ERR,EVENT_QUEUE.
+Si TX se llena, también puede perderse ese error, un STATUS o un ACK.
+Una transmisión fallida se consume sin reintento; no revierte la configuración.
 
-Se retiró la marca temporal inicio_tick tras la comprobación del usuario.
-El evento conserva fin_tick y la medida conserva su tick para gestionar
-antigüedad. MEAS y ERR,SENSOR terminan con el origen P/B. El elemento de
-eventos vuelve a32bytes y la cola4 libera16bytes respecto al diagnóstico.
-Ver [etapa22](pruebas/22-retiro-ticks-periodica.md).
+## 5. Adquisición y orden de actualidad
 
-Error conserva última distancia/frecuencia válidas; sin válida, LED apagado.
-Defaults200/600mm; semiperíodos100/250/1000ms para5/2/0,5Hz. Una orden que
-cambia semiperíodo reinicia fase encendida; una orden equivalente no la reinicia.
+Periódica y Botón llaman app_adquisicion_ejecutar. La sección crítica sólo
+asigna ID; no envuelve la lectura. El único mutex del sensor protege lectura,
+separación mínima, disparo, captura y limpieza. App permite un presupuesto
+de 200 ms; después de retornar el driver, publica con hasta 20 ms adicionales.
+Mientras espera espacio de eventos ya liberó el sensor.
 
-GET_STATUS consulta cache. SET_THRESH valida20<=U1<U2<=4000, cambia ambos
-umbrales en Control y recalcula LED con la válida previa. No hay persistencia
-en Flash ni comando de lectura forzada. Contrato completo:
-[protocolo-uart.md](protocolo-uart.md).
+Periódica conserva una referencia absoluta con vTaskDelayUntil: el tiempo
+de lectura no se suma deliberadamente a cada período. Botón agrega lecturas
+sin reiniciar esa referencia y sin guardar una cola de solicitudes. Una tarea
+retrasada puede ejecutar tarde o recuperar calendario; no se promete TRIG
+físico cada 3 s exactos bajo cualquier carga.
 
-## Sensor reutilizado y plataforma
+Los IDs son uint32 por orden de solicitud, compartidos P/B, incluyendo fallos
+sin TRIG. Control compara con resta modular y separación menor a 2^31
+solicitudes. Último intento y última válida tienen ID/origen separados.
+Una válida atrasada puede completar el estado sin borrar un error posterior;
+una válida anterior a la conservada no la reemplaza.
 
-HC-SR04 en el montaje actual; driver `us015` conservado:
+El error mantiene distancia y semiperíodo válidos. Sin válida, LED apagado.
+SET_THRESH valida 20 <= U1 < U2 <= 4000 y recalcula con la válida previa,
+sin medir ni persistir. GET_STATUS consulta ese estado. La tarea LED recibe
+cambios de semiperíodo y administra el tiempo; Control no hace parpadeos.
 
-- TRIG PA6/TIM3_CH1, PWM2/OPM, pulso nominal50µs.
-- ECHO PA10/TIM1_CH3,1MHz, captura secuencial subida/bajada y filtro4.
-- Separación mínima100ms entre disparos; presupuesto App200ms.
-- Ventana absoluta TIM1 de65,536ms desde el armado; wrap rechazado.
-- Conversión `(pulso_us*17+50)/100`, rango20–4000mm y salida intacta ante error.
-- Cancelación, limpieza y nuevo intento, sin resets RCC ni forzar ECHO.
+El tick de inicio publicado para diagnóstico fue retirado a pedido del usuario
+tras su comprobación del período. Se conservan fin_tick interno y el tick de
+la válida para calcular antigüedad. MEAS/ERR,SENSOR terminan con origen P/B.
 
-Se mantiene STM32F103C8T6, HSI8MHz, linker64KiB/20KiB y heap RTOS12288bytes.
-TIM4 es timebase HAL; SysTick pertenece al kernel. UART USART2 PA2/PA3 a
-9600/8N1 y puente NodeMCU D5/D6, USB a115200.
+## 6. Sensor y plataforma
 
-## Evidencia y límites
+El sensor físico actual es **HC-SR04**. El usuario reportó mejora respecto
+al US-015 y decidió conservar driver/API/port us015 tras la
+[auditoría de compatibilidad](pruebas/18-hc-sr04-compatibilidad.md).
 
-La integración inicial pasó builds7/8/9 y1548 comprobaciones C en ARM emulado,
-además de checks de capas y arranque; ver [etapa17](pruebas/17-integracion-uart-final.md).
-La limpieza posterior pasó1269checks C App/UART y un único build final;
-las pruebas que sólo correspondían al protocolo temporal fueron retiradas.
-Tras retirar la marca de tick, el banco init final con kernel real/ports simulados dejó992bytes de heap
-libres antes del scheduler. No valida pilas/preempción/carga real en placa.
+| Función | Implementación vigente |
+| --- | --- |
+| TRIG | PA6/TIM3_CH1, PWM2 y un pulso OPM nominal de 50 µs. |
+| ECHO | PA10/TIM1_CH3, 1 MHz, 16 bits, filtro 4, subida y luego bajada con cambio de polaridad. |
+| Separación y espera | Mínimo 100 ms entre disparos; aviso ECHO hasta 100 ms limitado por presupuesto restante. |
+| Overflow | Ventana de 65,536 ms desde armado; sin subida SIN_ECO, con subida RANGO. |
+| Conversión | (pulso_us × 17 + 50) / 100; admite distancia convertida de 20–4000 mm. |
+| Cierre | Cancela captura/TRIG, limpia flags/avisos y libera mutex en las salidas de la transacción. |
+| LED | PB12 activo alto; driver sin temporización de parpadeo. |
+| Botón | PB13 activo bajo, pull-up, EXTI13 ambos flancos, antirrebote de 30 ms. |
 
-La mejora con HC-SR04 es observación del equipo, sin duraciones, valores ni
-matriz completa aportados. No sustituye la validación integral de las seis
-tareas, memoria, comandos, periodicidad y recuperación. El agente no cargó
-firmware ni realizó las pruebas físicas. La [guía de funcionamiento](funcionamiento-actual.md)
-explica cómo observar el comportamiento actual sin confundir modos de ensayo.
+ECHO usa divisor 10 kΩ en serie y 18 kΩ a GND hacia PA10. No se introducen
+resets RCC, captura dual ni conmutación GPIO/AF por intento. ECHO alto previo
+impide disparar; el software no fuerza la señal ni identifica presencia física.
+
+STM32F103C8T6, CubeIDE 1.19.0, CubeF1 V1.8.7, HSI de 8 MHz sin PLL.
+Linker de 64 KiB Flash/20 KiB RAM, heap FreeRTOS de 12288 bytes y tick de
+1000 Hz. TIM4 es timebase HAL; SysTick pertenece al kernel.
+
+## 7. Compilación y evidencia
+
+En CubeIDE: guardar, refrescar F5 y hacer Clean Project/Build Project tras
+la retirada de fuentes de ensayo. No hay selector ni necesidad de regenerar
+IOC para compilar la aplicación final. El build aislado se ejecuta desde raíz:
+
+~~~powershell
+python tests/app/build.py
+~~~
+
+Genera build/verificacion-final/Obligatorio.elf, comprueba App con
+Wall/Wextra/Werror y ausencia de HAL/main.h transitivos. No carga firmware.
+Ver [comandos de pruebas](../tests/app/README.md).
+
+La [etapa22](pruebas/22-retiro-ticks-periodica.md) registra 1067 comprobaciones
+App y 20 de init correctas; text 38976, data 96 y bss 15936 bytes.
+El banco con kernel/heap reales y ports simulados dejó 992 bytes libres
+antes del scheduler. No mide pila ni mínimo de heap bajo ejecución real.
+Esta revisión sólo actualiza documentación, sin repetir aquellos ensayos.
+
+Se conserva la confirmación del usuario de la mejora cualitativa del HC-SR04
+y de la comprobación del período. Siguen por registrar cobertura integral
+de concurrencia, saturación, reconexión y márgenes bajo carga; no se infieren
+mediciones físicas nuevas a partir de compilación o emulación.
