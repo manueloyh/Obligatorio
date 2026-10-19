@@ -15,6 +15,8 @@ TaskHandle_t app_uart_task_handle;
 #endif
 #if APP_PRUEBA_CON_UART
 #include "app_prueba_uart.h"
+#include "app_uart_tx.h"
+#include "uart_driver.h"
 #endif
 
 #if APP_PRUEBA_CON_LED
@@ -36,6 +38,9 @@ bool app_init(void)
 #endif
 #if APP_PRUEBA_CON_UART
     if (!app_prueba_uart_init()) return false;
+    /* Ensayos anteriores: mismo consumidor, ahora propiedad de App. */
+    if (xTaskCreate(app_uart_tx_task, "uart_tx", 256U, uart_instancia(),
+                    tskIDLE_PRIORITY + 2U, NULL) != pdPASS) return false;
 #endif
 #if APP_PRUEBA_CON_BOTON
     if (!app_prueba_boton_init()) return false;

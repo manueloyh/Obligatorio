@@ -36,7 +36,7 @@ void setup()
         }
     }
     Serial.println(F("[ESP] LISTO: USB 115200; STM32 9600 8N1; RX D5; TX D6."));
-    Serial.println(F("[ESP] Enviar PING con Nueva linea. Esperar PONG de STM32."));
+    Serial.println(F("[ESP] Modo STM32 9: enviar GET_STATUS con Nueva linea."));
 }
 
 void loop()

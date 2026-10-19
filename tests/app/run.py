@@ -9,7 +9,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument('--compiler', type=Path)
 parser.add_argument('--deps', type=Path)
-parser.add_argument('--suite', choices=('control', 'adquisicion', 'tareas'), default='control')
+parser.add_argument('--suite', choices=('control', 'adquisicion', 'tareas', 'protocolo', 'final'), default='control')
 args = parser.parse_args()
 if args.deps:
     sys.path.insert(0, str(args.deps.resolve()))
@@ -29,6 +29,8 @@ sources = {
     'control': ['app_control.c'],
     'adquisicion': ['app_adquisicion.c'],
     'tareas': ['app_control.c', 'app_integracion.c'],
+    'protocolo': ['app_control.c', 'app_protocolo.c', 'serial_prueba.c'],
+    'final': ['app_control.c', 'app_integracion.c', 'app_protocolo.c', 'serial_prueba.c', 'app_uart_tx.c'],
 }
 with tempfile.TemporaryDirectory(prefix='app-test-') as temp:
     temp = Path(temp)
@@ -39,9 +41,10 @@ with tempfile.TemporaryDirectory(prefix='app-test-') as temp:
            '-Wall', '-Wextra', '-Werror', '-ffreestanding', '-fno-builtin', '-nostdlib',
            '--specs=nano.specs', '-Wl,-e,test_main', '-T'+str(linker)]
     for inc in ('tests/app/fakes', 'Proyecto/App/Inc', 'Proyecto/Drivers/us015/Inc',
-                'Proyecto/Drivers/led/Inc', 'Proyecto/Drivers/boton/Inc'):
+                'Proyecto/Drivers/led/Inc', 'Proyecto/Drivers/boton/Inc', 'Proyecto/Drivers/uart/Inc'):
         cmd += ['-I'+str(root/inc)]
     cmd += [str(here/('test_'+args.suite+'.c'))]
+    cmd += ['-DAPP_PRUEBA_ACTIVA='+('9' if args.suite=='final' else '8')]
     cmd += [str(root/'Proyecto/App/Src'/source) for source in sources[args.suite]]
     cmd += ['-Wl,--start-group', '-lc', '-lgcc', '-lnosys', '-Wl,--end-group', '-o', str(elf)]
     subprocess.run(cmd, check=True)

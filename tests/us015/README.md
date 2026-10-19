@@ -1,5 +1,10 @@
 # Pruebas de software del sensor
 
+Actualización19/10: sensor físico HC-SR04, driver/API us015 conservados por
+decisión del usuario tras auditoría. Los nombres de estos tests no cambian.
+No son pruebas eléctricas de HC-SR04 ni de desconexión física; ver
+[etapa18](../../docs/pruebas/18-hc-sr04-compatibilidad.md).
+
 Ejecutan los archivos C reales para ARM con Unicorn. run.py crea un ELF de
 prueba temporal con GCC de CubeIDE; no programa ni accede a la placa. Esta
 carpeta esta fuera de las sourceEntries de CubeIDE. No es parte del firmware.

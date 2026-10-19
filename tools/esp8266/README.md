@@ -1,7 +1,7 @@
 # Puente serial NodeMCU ESP8266 Amica
 
 PC/monitor serial <-> USB del NodeMCU <-> SoftwareSerial <-> USART2 de STM32.
-El firmware STM32 no cambia. Este sketch es una herramienta externa de prueba;
+Este sketch es una herramienta externa de prueba;
 no es un driver de la STM32 ni interpreta sus comandos. No usa Wi-Fi.
 
 ## Que archivo abrir
@@ -62,7 +62,25 @@ Enviar PING con Nueva linea: debe volver **PING**, no PONG. Esto comprueba
 USB y el lazo SoftwareSerial local; no valida firmware ni UART de la STM32.
 Quitar ese puente y restaurar la tabla antes del ensayo integrado.
 
-## Ensayo con STM32
+## Aplicación completa STM32, modo9 — vigente19/10
+
+El default STM32 ahora es APP_APLICACION_COMPLETA=9. Con la CPU ejecutando,
+Monitor Serial a115200 y Nueva línea, enviar **GET_STATUS**. Debe responder
+STATUS y pueden intercalarse MEAS o ERR,SENSOR. Para configurar, enviar
+**SET_THRESH,400,800**: ACK,SET_THRESH,400,800; GET_STATUS permite verificarlo.
+SET_THRESH,800,400 devuelve ERR,THRESH y conserva valores. El botón solicita
+una lectura adicional y el LED depende de la última distancia válida.
+
+Ver [todos los campos y límites](../../docs/protocolo-uart.md) y la
+[matriz de prueba física pendiente](../../docs/pruebas/17-integracion-uart-final.md).
+PING no es comando del modo9. El banner nuevo del ESP indica GET_STATUS;
+un ESP con el banner viejo sigue siendo transparente y puede transportar
+estos comandos sin cambiar su lógica. No atribuir al banner validación STM32.
+
+El puente actualizado compiló el19/10 para NodeMCU1.0/core3.1.2, sin carga.
+La aplicación final STM32 aún requiere ensayo integrado en placa.
+
+## Ensayo anterior con STM32, modos6/7
 
 La STM32 debe estar ejecutando (Running/F8), con el firmware main vigente
 y modo APP_PRUEBA_TODO_UART o APP_PRUEBA_UART. No pausar mientras se evalua
@@ -94,7 +112,8 @@ no demuestra falla UART. No pegar archivos ni rafagas largas en este puente:
 USB es mas rapido que9600 y los buffers son finitos, sin control de flujo.
 
 Si solo aparece [ESP] LISTO, comprobar Running de STM32, GND comun y TX/RX.
-Si el lazo local funciona pero no PONG, revisar el extremo STM32 y su modo.
+Si el lazo local funciona pero no hay respuesta, revisar el extremo STM32 y
+su modo: GET_STATUS en9, PING en6/7.
 Si falta fin de linea, STM32 no ejecuta la orden y puede informar ERR INCOMPLETA.
 Si aparece [ESP] ERROR: perdida en RX, hubo desborde del puente; ese ensayo
 no valida estabilidad del driver STM32. No se promete transporte sin perdidas
@@ -104,7 +123,8 @@ con SoftwareSerial: validar bajo la carga real de nuestros mensajes.
 
 Compilar solo valida la integracion de bibliotecas y la placa seleccionada;
 la prueba fisica de USB, D5/D6 y comandos queda a cargo del montaje.
-No se implementa el protocolo final del equipo ni se modifica la aplicacion STM32.
+El ESP transporta bytes sin interpretar el protocolo final; éste está en la
+aplicación STM32 y su especificación está enlazada arriba.
 
 - Instalacion oficial: https://arduino-esp8266.readthedocs.io/en/latest/installing.html
 - UART del ESP8266: https://arduino-esp8266.readthedocs.io/en/latest/reference.html#serial

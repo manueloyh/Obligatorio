@@ -1,6 +1,14 @@
 # Trabajar desde dos computadoras
 
-Repositorio: https://github.com/manueloyh/Obligatorio — rama main.
+Repositorio: https://github.com/manueloyh/Obligatorio.
+
+Estado vigente19/10: el desarrollo nuevo está en **feature/arquitectura-freertos**.
+El cierre posterior a096c90c incorpora seis tareas, protocolo y documentación
+del HC-SR04 con el driver conservado. Consultar git log y la rama remota para
+identificar el commit publicado; leer CONTINUAR.md y git status antes de sincronizar.
+Los ejemplos históricos con main deben adaptarse a la rama que se esté usando;
+no publicar el trabajo nuevo en main por copiar un comando. Conservar las
+preferencias personales modificadas fuera del commit de firmware.
 
 ## Antes de empezar en una PC
 
@@ -21,10 +29,10 @@ Guardar todos los archivos en los editores. Actualizar CONTINUAR.md con cambios,
 
 ```sh
 git status
-git add -A
+git add <archivos-del-cambio>
 git diff --cached --stat
 git commit -m "Describir el cambio realizado"
-git push origin main
+git push origin <rama-actual>
 ```
 
 Revisar la lista antes de commit. Si no hay cambios, no hace falta commit. Confirmar que push terminó sin error: commit solo guarda localmente. Los comandos requieren Git instalado y acceso a GitHub en cada PC. Si Git no está en PATH, usar el control de código fuente de VS Code con un Git configurado o pedir a Codex que los ejecute.

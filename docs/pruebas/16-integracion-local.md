@@ -1,5 +1,12 @@
 # Integración local de Periódica, Botón, Control y LED
 
+**Registro histórico del commit096c90c.** La [etapa17](17-integracion-uart-final.md)
+sustituye su estado vigente: default9, UART final, estado antes del scheduler
+y nuevas reservas de pila. El modo8 sigue disponible con esas actualizaciones.
+Corrección de tamaño: el evento de sensor de esta etapa ocupaba28bytes en el
+ELF, no32 como se supuso; el sobre tipado de etapa17 sí ocupa32. La ubicación
+local del estado y las pilas512 descritas aquí pertenecen a esta versión previa.
+
 19/10/2026. Primer paso de implementación solicitado por el usuario; sigue
 `docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md`, aportado después de
 `arquitectura-acordada.md`. Esas referencias son especificaciones, no resultados
@@ -80,7 +87,7 @@ en C. No se informa un valor de distancia ficticio ante RANGO o ausencia.
 
 ## Colas y parámetros iniciales
 
-`q_eventos` es FIFO4 de eventos de32bytes:128bytes de datos más estructura RTOS
+`q_eventos` era FIFO4 de eventos de28bytes:112bytes de datos más estructura RTOS
 (el banco del ELF usa la estructura real). En A/B hay dos productores humanos/
 periódicos y no hay parser; cuatro lugares permiten un par de eventos y una
 ráfaga adicional pequeña con costo acotado. Es capacidad **inicial de esta

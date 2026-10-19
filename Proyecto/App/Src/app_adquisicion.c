@@ -1,4 +1,5 @@
 #include "app_adquisicion.h"
+#include "app_eventos.h"
 #include "task.h"
 #include <stddef.h>
 
@@ -37,5 +38,6 @@ bool app_adquisicion_ejecutar(app_origen_t origen)
 
     /* Cola llena: el productor cuenta el descarte; Control no vio ese intento.
      * No retener el sensor ni bloquear indefinidamente al productor. */
-    return xQueueSend(s_eventos, &evento, 0U) == pdTRUE;
+    app_evento_t mensaje = {.tipo = APP_EVENTO_SENSOR, .datos.sensor = evento};
+    return xQueueSend(s_eventos, &mensaje, 0U) == pdTRUE;
 }

@@ -40,7 +40,13 @@ serial_linea_resultado_t serial_linea_byte(serial_linea_t *p, uint8_t b,
 
 serial_linea_resultado_t serial_linea_expirar(serial_linea_t *p, uint32_t ahora)
 {
-    if (p->longitud && (uint32_t)(ahora - p->ultimo_ms) >= SERIAL_ENTRE_BYTES_MS) {
+    return serial_linea_expirar_con_plazo(p, ahora, SERIAL_ENTRE_BYTES_MS);
+}
+
+serial_linea_resultado_t serial_linea_expirar_con_plazo(serial_linea_t *p,
+                                                      uint32_t ahora, uint32_t plazo)
+{
+    if (p->longitud && (uint32_t)(ahora - p->ultimo_ms) >= plazo) {
         p->longitud = 0U;
         p->descartar = true; /* No ejecutar la cola de un comando viejo. */
         return SERIAL_INCOMPLETA;

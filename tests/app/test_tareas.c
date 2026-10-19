@@ -1,5 +1,6 @@
 #include "app_integracion.h"
 #include "app_adquisicion.h"
+#include "app_eventos.h"
 #include "task.h"
 #include "boton.h"
 #include "led.h"
@@ -25,7 +26,7 @@ int _kill(int pid, int sig) { (void)pid; (void)sig; return -1; }
 QueueHandle_t xQueueCreate(UBaseType_t longitud, UBaseType_t tam)
 {
     ++colas;
-    CHECK((colas==1U && longitud==4U && tam==sizeof(app_evento_medicion_t)) ||
+    CHECK((colas==1U && longitud==4U && tam==sizeof(app_evento_t)) ||
           (colas==2U && longitud==1U && tam==sizeof(app_orden_led_t)));
     return colas==1U ? &eventos : &led_cola;
 }
@@ -34,7 +35,7 @@ BaseType_t xTaskCreate(void (*fn)(void *), const char *nombre, uint16_t pila,
 {
     const char *nombres[]={"periodica", "boton", "control", "led"};
     const unsigned prioridades[]={2U, 3U, 1U, 2U};
-    const unsigned pilas[]={512U, 512U, 384U, 256U};
+    const unsigned pilas[]={384U, 384U, 384U, 256U};
     CHECK(creadas<4U && arg==NULL);
     CHECK(strcmp(nombre,nombres[creadas])==0);
     CHECK(prioridad==prioridades[creadas] && pila==pilas[creadas]);
@@ -58,6 +59,7 @@ led_status_t led_prender(led_t *dev) { CHECK(dev==(led_t *)&led_dev); ++prender;
 led_status_t led_apagar(led_t *dev) { CHECK(dev==(led_t *)&led_dev); ++apagar; return LED_OK; }
 led_status_t led_toggle(led_t *dev) { CHECK(dev==(led_t *)&led_dev); ++toggle; return fallo_led ? LED_ERR_STATE : LED_OK; }
 TickType_t xTaskGetTickCount(void) { return ahora; }
+size_t xPortGetMinimumEverFreeHeapSize(void) { return 1000U; }
 UBaseType_t uxTaskGetStackHighWaterMark(void *t) { CHECK(t==NULL); return 100U; }
 void vTaskSuspend(TaskHandle_t t) { CHECK(t==NULL); longjmp(salida, 2); }
 void vTaskDelayUntil(TickType_t *referencia, TickType_t periodo)
@@ -94,7 +96,7 @@ BaseType_t xQueueReceive(QueueHandle_t q, void *dato, TickType_t espera)
             .intento=paso+1U,
             .fin_tick=paso*10U,
             .medicion={mm[paso], 1000U, paso+1U, paso*10U}};
-        *(app_evento_medicion_t *)dato=e;
+        *(app_evento_t *)dato=(app_evento_t){.tipo=APP_EVENTO_SENSOR, .datos.sensor=e};
         ++paso;
         return pdTRUE;
     }

@@ -1,4 +1,4 @@
-/* Ejecuta el worker real capturado por xTaskCreate, no una copia de su logica. */
+/* Ejecuta la API real de una trama; el driver no puede crear tareas. */
 #include "uart_driver.h"
 #include "port_uart_driver.h"
 #include "FreeRTOS.h"
@@ -14,8 +14,7 @@ typedef struct { unsigned len,size,count; bool usada; uint8_t bytes[64][100]; } 
 typedef struct { bool usada,mutex; unsigned count; } sem_t;
 static cola_t colas[2];
 static sem_t sems[2];
-static void (*worker)(void *);
-static bool fallo_puerto,fallo_tarea,fallo_alloc,run_worker;
+static bool fallo_puerto,fallo_alloc,run_worker;
 static int scheduler = taskSCHEDULER_NOT_STARTED;
 static int tx_indice,actual;
 static unsigned abortos,liberaciones,rearmes;
@@ -29,7 +28,7 @@ TickType_t xTaskGetTickCount(void) { return ahora; }
 BaseType_t xTaskGetSchedulerState(void) { return scheduler; }
 UBaseType_t uxTaskGetStackHighWaterMark(void *p) { (void)p; return 123; }
 BaseType_t xTaskCreate(void (*f)(void *),const char *n,uint16_t s,void *a,UBaseType_t p,void *h) {
-    (void)n;(void)a;(void)h; CHECK(s==256 && p==2); worker=f; return !fallo_tarea;
+    (void)f;(void)n;(void)s;(void)a;(void)p;(void)h; CHECK(false); return pdFALSE;
 }
 QueueHandle_t xQueueCreate(UBaseType_t l,UBaseType_t s) {
     if(fallo_alloc) return NULL;
@@ -54,13 +53,11 @@ static void verificar_worker(void) {
     CHECK(abortos==12); /* Antes y despues de cada intento. */
     CHECK(longitud_tx==3 && recibido_tx[0]=='F');
     CHECK(sems[0].count==0);
-    test_stop();
 }
 BaseType_t xQueueReceive(QueueHandle_t h,void *b,TickType_t wait) {
     cola_t *q=h;
     if(q==&colas[1]) espera_rx=wait;
     if(!q->count && run_worker && q==&colas[0]) {
-        if(tx_indice>=6) verificar_worker();
         uint8_t texto[3]={(uint8_t)('A'+tx_indice),'x','y'};
         CHECK(uart_enviar(uart_instancia(),texto,3,0)==UART_OK);
     }
@@ -100,6 +97,7 @@ BaseType_t xSemaphoreGiveFromISR(SemaphoreHandle_t h,BaseType_t *w) { (void)w; r
 bool port_uart_init(void) { return !fallo_puerto; }
 bool port_uart_activar_rx(void) { rearmes++; return !fallo_puerto; }
 bool port_uart_iniciar_tx(const uint8_t *b,uint16_t l) {
+    CHECK(uart_procesar_tx(uart_instancia(),0)==UART_ERR_OCUPADO);
     CHECK(l==3 && b[0]==(uint8_t)('A'+tx_indice) && b[1]=='x' && b[2]=='y');
     memcpy(recibido_tx,b,l); longitud_tx=l;
     actual=(int)modos[tx_indice++];
@@ -117,11 +115,12 @@ int test_main(void) {
     CHECK(uart_enviar(u,texto,1,0)==UART_ERR_STATE);
     CHECK(uart_recibir(u,&rx,0)==UART_ERR_STATE);
     CHECK(uart_activar_rx(u)==UART_ERR_STATE);
+    CHECK(uart_procesar_tx(NULL,0)==UART_ERR_PARAM);
+    CHECK(uart_procesar_tx(u,1001)==UART_ERR_PARAM);
+    CHECK(uart_procesar_tx(u,0)==UART_ERR_STATE);
     fallo_alloc=true; CHECK(uart_init(u)==UART_ERR_STATE); fallo_alloc=false;
     fallo_puerto=true; CHECK(uart_init(u)==UART_ERR_STATE); fallo_puerto=false;
     CHECK(liberaciones==4);
-    fallo_tarea=true; CHECK(uart_init(u)==UART_ERR_STATE); fallo_tarea=false;
-    CHECK(liberaciones==8);
     CHECK(uart_init(u)==UART_OK);
     CHECK(uart_init(u)==UART_ERR_STATE);
     CHECK(uart_enviar(NULL,texto,1,0)==UART_ERR_PARAM);
@@ -134,6 +133,8 @@ int test_main(void) {
     CHECK(uart_recibir(u,&rx,1001)==UART_ERR_PARAM);
     CHECK(uart_activar_rx(NULL)==UART_ERR_PARAM);
     scheduler=taskSCHEDULER_RUNNING;
+    CHECK(uart_procesar_tx(u,7)==UART_TIMEOUT);
+    CHECK(uart_diag.fallos_tx==0 && uart_diag.enviadas==0);
     fallo_puerto=true; CHECK(uart_activar_rx(u)==UART_ERR_STATE); fallo_puerto=false;
     CHECK(uart_activar_rx(u)==UART_OK);
     CHECK(uart_activar_rx(u)==UART_OK && rearmes==2); /* Idempotente. */
@@ -167,6 +168,13 @@ int test_main(void) {
     uart_fin_tx_desde_isr(false); CHECK(sems[0].count==0); /* Callback inactivo. */
     sems[0].count=1; /* Aviso viejo: el worker lo limpia antes del primer TX. */
     run_worker=true;
-    worker(NULL);
-    return 1;
+    for(unsigned i=0;i<6;i++) {
+        uart_status_t r=uart_procesar_tx(u,1000);
+        CHECK(r==(modos[i]==0 ? UART_OK : UART_ERR_TX));
+    }
+    verificar_worker();
+    run_worker=false;
+    CHECK(uart_procesar_tx(u,0)==UART_TIMEOUT);
+    CHECK(uart_diag.fallos_tx==3);
+    test_stop();
 }

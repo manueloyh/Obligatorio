@@ -23,6 +23,7 @@ typedef struct {
     bool tiene_valida;
     bool tiene_intento;
     us015_medicion_t ultima_valida;
+    app_origen_t origen_ultima_valida;
     uint32_t intento_ultima_valida;
     uint32_t ultimo_intento;
     app_origen_t ultimo_origen;
@@ -42,5 +43,8 @@ bool app_control_procesar(app_control_estado_t *estado,
 /* Tick de 1 ms. Solo usar si tiene_valida; resta unsigned tolera wrap del tick. */
 uint32_t app_control_antiguedad_ms(const app_control_estado_t *estado,
                                   uint32_t ahora_tick);
+/* Solo Control. Valida ambos antes de modificar; false deja todo intacto. */
+bool app_control_configurar(app_control_estado_t *estado, uint32_t u1_mm,
+                            uint32_t u2_mm, bool *cambio_led);
 
 #endif

@@ -24,6 +24,9 @@ typedef struct {
 serial_linea_resultado_t serial_linea_byte(serial_linea_t *linea, uint8_t byte,
                                           bool perdida, uint32_t ahora_ms);
 serial_linea_resultado_t serial_linea_expirar(serial_linea_t *linea, uint32_t ahora_ms);
+/* Framing compartido con App final; el ensayo conserva su plazo de1000ms. */
+serial_linea_resultado_t serial_linea_expirar_con_plazo(serial_linea_t *linea,
+                                                      uint32_t ahora_ms, uint32_t plazo_ms);
 /* Devuelve true para comando valido. Una respuesta siempre cabe en UART_TX_MAX. */
 bool serial_prueba_responder(serial_prueba_estado_t *estado, const char *linea,
                             char *respuesta, size_t capacidad);

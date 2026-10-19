@@ -85,5 +85,23 @@ int test_main(void)
     evento.intento=0xffffffffU; evento.medicion.distancia_mm=100U;
     CHECK(!app_control_procesar(&estado, &evento));
     CHECK(estado.ultima_valida.distancia_mm==700U);
+    CHECK(estado.origen_ultima_valida==evento.origen);
+    app_control_estado_t previa=estado;
+    const uint32_t invalidos[][2]={{0,600},{19,600},{200,200},{600,200},{200,4001},{UINT32_MAX,UINT32_MAX}};
+    bool cambio=true;
+    for (unsigned i=0;i<sizeof invalidos/sizeof invalidos[0];++i) {
+        CHECK(!app_control_configurar(&estado,invalidos[i][0],invalidos[i][1],&cambio));
+        CHECK(memcmp(&estado,&previa,sizeof estado)==0);
+    }
+    CHECK(app_control_configurar(&estado,800U,1000U,&cambio) && cambio);
+    CHECK(estado.led.semiperiodo_ms==100U && estado.ultima_valida.distancia_mm==700U);
+    CHECK(estado.ultimo_intento==previa.ultimo_intento && estado.ultimo_resultado==previa.ultimo_resultado);
+    CHECK(app_control_configurar(&estado,800U,1000U,&cambio) && !cambio);
+    evento.intento=1U; evento.origen=APP_ORIGEN_BOTON; evento.resultado=US015_ERR_SIN_ECO;
+    CHECK(!app_control_procesar(&estado,&evento));
+    CHECK(estado.ultimo_origen==APP_ORIGEN_BOTON && estado.origen_ultima_valida==previa.origen_ultima_valida);
+    app_control_iniciar(&estado);
+    CHECK(app_control_configurar(&estado,20U,4000U,&cambio) && !cambio);
+    CHECK(!estado.tiene_valida && estado.led.semiperiodo_ms==0U);
     return test_failed_line != 0U;
 }

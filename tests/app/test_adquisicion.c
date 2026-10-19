@@ -1,4 +1,5 @@
 #include "app_adquisicion.h"
+#include "app_eventos.h"
 #include <string.h>
 
 volatile uint32_t test_checks, test_failed_line;
@@ -28,7 +29,9 @@ TickType_t xTaskGetTickCount(void) { return ahora; }
 BaseType_t xQueueSend(QueueHandle_t h, const void *dato, TickType_t espera)
 {
     CHECK(h==&cola && espera==0U);
-    eventos[enviadas++]=*(const app_evento_medicion_t *)dato;
+    const app_evento_t *mensaje=dato;
+    CHECK(mensaje->tipo==APP_EVENTO_SENSOR);
+    eventos[enviadas++]=mensaje->datos.sensor;
     return envio_falla ? pdFALSE : pdTRUE;
 }
 

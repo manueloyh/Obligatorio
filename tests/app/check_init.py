@@ -1,4 +1,4 @@
-"""Ejecuta app_init del ELF modo 8: kernel/heap reales, cuatro funciones de port simuladas.
+"""Ejecuta app_init del ELF modo8/9: kernel/heap reales, funciones de port simuladas.
 No inicia scheduler, no mide hardware ni comprueba preempcion.
 """
 import argparse
@@ -29,21 +29,26 @@ with args.elf.open('rb') as stream:
             uc.mem_write(section['sh_addr'],section.data())
     symbols={s.name:s['st_value'] for s in parsed.get_section_by_name('.symtab').iter_symbols()}
     members={}
+    sizes={}
     for cu in parsed.get_dwarf_info().iter_CUs():
         for die in cu.iter_DIEs():
             if die.tag!='DW_TAG_structure_type' or 'DW_AT_name' not in die.attributes:
                 continue
             name=die.attributes['DW_AT_name'].value.decode()
-            if name not in ('tskTaskControlBlock','QueueDefinition'):
+            if name not in ('tskTaskControlBlock','QueueDefinition','os_thread_def','uart_driver'):
                 continue
+            if 'DW_AT_byte_size' in die.attributes:
+                sizes[name]=die.attributes['DW_AT_byte_size'].value
             for member in die.iter_children():
                 if member.tag=='DW_TAG_member' and 'DW_AT_data_member_location' in member.attributes:
                     members[name,member.attributes['DW_AT_name'].value.decode()]=member.attributes['DW_AT_data_member_location'].value
 if 'app_integracion_init' not in symbols:
-    raise SystemExit('Se requiere un ELF del modo APP_INTEGRACION_LOCAL=8')
+    raise SystemExit('Se requiere un ELF del modo8 o9')
+completa='s_uart_rx_handle' in symbols
 stubs={symbols[name] & ~1: value for name,value in (
     ('port_us015_init',1),('port_boton_init',1),
     ('port_boton_pulsado',0),('port_led_write',0))}
+if completa: stubs[symbols['port_uart_init'] & ~1]=1
 def hook(emulator,address,size,data):
     if address in stubs:
         emulator.reg_write(UC_ARM_REG_R0,stubs[address])
@@ -66,17 +71,44 @@ def read(name):
 def field(address,structure,member):
     return struct.unpack('<I',uc.mem_read(address+members[structure,member],4))[0]
 
-# Reproduce la tarea default de CMSIS que main crea antes de app_init.
+# Usa el wrapper CMSIS real con su descriptor, antes de app_init como main.
 uc.mem_write(0x20004f00,b'defaultTask\0')
-assert call('xTaskCreate',symbols['StartDefaultTask'],0x20004f00,128,0,1,0)==1
-assert call('app_init')==1
-assert read('uxCurrentNumberOfTasks')==5
-for handle,priority in (('s_periodica_handle',2),('s_boton_handle',3),
-                        ('s_control_handle',1),('s_led_handle',2)):
-    assert field(read(handle),'tskTaskControlBlock','uxPriority')==priority
-assert field(read('s_eventos'),'QueueDefinition','uxLength')==4
-assert field(read('s_led_orden'),'QueueDefinition','uxLength')==1
+descriptor=0x20004e00
+uc.mem_write(descriptor,bytes(sizes['os_thread_def']))
+for name,value in (('name',0x20004f00),('pthread',symbols['StartDefaultTask']),
+                   ('tpriority',0),('instances',0),('stacksize',128)):
+    uc.mem_write(descriptor+members['os_thread_def',name],struct.pack('<I',value))
+checks=0
+def check(condition):
+    global checks
+    checks+=1
+    if not condition: raise AssertionError('Comprobacion de arranque '+str(checks))
+default_handle=call('osThreadCreate',descriptor,0)
+check(default_handle!=0)
+check(field(default_handle,'tskTaskControlBlock','uxPriority')==3)
+check(call('app_init')==1)
+check(read('uxCurrentNumberOfTasks')==(7 if completa else 5))
+handles=[('s_periodica_handle',2),('s_boton_handle',3),
+         ('s_control_handle',1),('s_led_handle',2)]
+if completa: handles += [('s_uart_rx_handle',1),('s_uart_tx_handle',1)]
+for handle,priority in handles:
+    check(field(read(handle),'tskTaskControlBlock','uxPriority')==priority)
+check(field(read('s_eventos'),'QueueDefinition','uxLength')==4)
+check(field(read('s_led_orden'),'QueueDefinition','uxLength')==1)
+event_size=field(read('s_eventos'),'QueueDefinition','uxItemSize')
+print(f'Cola eventos: elemento {event_size} bytes; estructura RTOS {sizes["QueueDefinition"]} bytes.')
+check(event_size==32)
+check(field(read('s_led_orden'),'QueueDefinition','uxItemSize')==4)
+if completa:
+    tx=field(symbols['s_uart'],'uart_driver','tx')
+    rx=field(symbols['s_uart'],'uart_driver','rx')
+    check(field(tx,'QueueDefinition','uxLength')==4)
+    check(field(tx,'QueueDefinition','uxItemSize')==98)
+    check(field(rx,'QueueDefinition','uxLength')==64)
+    check(field(rx,'QueueDefinition','uxItemSize')==8)
 free=call('xPortGetFreeHeapSize')
-assert free==read('app_heap_libre_tras_init_bytes') and free>0
-print(f'app_init real: 10 comprobaciones; 4 tareas de App + defaultTask; heap libre {free} bytes.')
+check(free==read('app_heap_libre_tras_init_bytes') and free>0)
+minimum=call('xPortGetMinimumEverFreeHeapSize')
+check(0<minimum<=free)
+print(f'app_init real: {checks} comprobaciones; {len(handles)} tareas de App + defaultTask CMSIS(3); heap libre/minimo {free}/{minimum} bytes.')
 print('Kernel/heap reales; ports simulados; sin scheduler ni placa.')

@@ -2,25 +2,51 @@
 
 Leer primero el bloque «Estado vigente» de CONTINUAR.md y SINCRONIZAR.md. El historial de abajo contiene etapas ya sustituidas.
 
+## Sensor físico y documentación actual — cierre19/10/2026
+
+El usuario informó reemplazo físico US-015→HC-SR04 y mejora notable. Se auditó
+compatibilidad con el código real y decidió expresamente no modificar el driver.
+Conservar nombres/API us015, tiempos, errores, captura secuencial y limpieza.
+No implementar las mejoras opcionales expuestas en la auditoría como si fueran
+pendientes autorizados. Ver docs/pruebas/18-hc-sr04-compatibilidad.md.
+La mejora es cualitativa del equipo: no inventar precisión, duración, pruebas
+de reconexión ni validación completa de seis tareas/memoria. El agente no probó
+hardware. Las confirmaciones históricas del US-015 siguen siendo históricas.
+
+Leer docs/arquitectura-actual.md y docs/funcionamiento-actual.md para el estado
+implementado. arquitectura_freertos_completa.md conserva la especificación base
+con una nota de cierre; sus preguntas abiertas se concretaron en el protocolo
+y el informe. El usuario autorizó documentar, hacer commit y push de este cierre
+en feature/arquitectura-freertos, incluyendo la integración ya realizada.
+
 ## Arquitectura de aplicación vigente - 19/10/2026
 
-Para integrar la aplicación, leer docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md
-y docs/referencias/arquitectura-acordada.md. El primero fue aportado después y
-sustituye las prioridades de tareas anteriores: Botón3, Periódica2, LED2,
-Control1, RX1 y TX1. Las IRQ siguen en5; no aplicar la propuesta UART/EXTI6.
-No crear otro mutex de sensor en App ni bloquear indefinidamente los encolados.
-El usuario autorizó comenzar la implementación, por etapas, en esta sesión.
+Leer docs/referencias/arquitectura_freertos_completa.md, el informe de contraste
+actualizado, docs/protocolo-uart.md y docs/pruebas/17-integracion-uart-final.md.
+La implementación sigue las prioridades Botón3, Periódica2, LED2, Control1,
+RX1 y TX1. IRQ siguen5; no aplicar la propuesta UART/EXTI6. No crear otro mutex
+de sensor en App ni bloquear indefinidamente los encolados.
 
-Etapas locales A/B implementadas en modo APP_INTEGRACION_LOCAL=8, todavía
-seleccionable: el default continúa TODO_UART=7. Crea Periódica/Botón/Control/LED,
-sin ejecutar ensayos al mismo tiempo. UART final y traslado de su tarea TX a App
-son etapa C pendiente; no afirmar que existen seis tareas finales ya integradas.
-El identificador de intento se asigna al admitir cada solicitud en App; Control
-ordena último intento y última válida por separado, incluyendo errores y wrap.
-Sin otro mutex de sensor, sin cambiar drivers, ports, IOC ni prioridades IRQ.
-Ver docs/pruebas/16-integracion-local.md para código, parámetros iniciales,
-builds y pruebas simuladas. El sensor simplificado conserva su confirmación
-previa en placa; el modo de integración nuevo aún no tiene prueba física.
+El usuario pidió implementar las brechas del contraste y autorizó concretar
+GET_STATUS/SET_THRESH con MEAS/STATUS/ACK/ERR. Default APP_APLICACION_COMPLETA=9:
+seis tareas creadas en App; UART driver no crea tareas y expone procesamiento
+de una trama. Modo8 conserva cuatro tareas sin UART;1..7 ensayos excluyentes.
+Estado privado inicializado antes del scheduler, único escritor operativo Control;
+origen de válida separado del último intento. ID por admisión de solicitud,
+orden modular; q_eventos4 con envío0/descarte contado y q_led1 overwrite.
+Defaults200/600mm, semiperíodos100/250/1000ms; SET_THRESH valida20<=U1<U2<=4000
+y recalcula LED. RX63caracteres/200ms, respuestas<=96bytes. No persistencia.
+
+Pilas modo9: Botón/Periódica/Control/RX384palabras y LED/TX256. Heap12288 y
+linker64K/20K conservados. Banco init con kernel real, sin scheduler y ports
+simulados: modo9 heap libre/mínimo992bytes; falta medir high-water y carga
+en placa. Build7/8/9, nueve modos sintácticos y pruebas C pasaron. No se cargó
+firmware ni operó hardware; la aplicación final aún no tiene prueba física.
+Sensor simplificado conserva su confirmación física previa. Ports, IOC, Core,
+timers y prioridades IRQ sin cambios en esta integración.
+
+Los bloques inferiores conservan historia; referencias a modo7 default,
+comandos sólo temporales o UART creando tareas ya no describen modo9.
 
 ## Revisión docente vigente del plan - 17/10/2026
 

@@ -1,4 +1,83 @@
-# Estado vigente — 19/10/2026, integración local de la arquitectura
+# Estado vigente — cierre19/10/2026, HC-SR04 y publicación
+
+El usuario sustituyó físicamente US-015 por HC-SR04 y reportó mejora notable.
+Pidió auditoría sin modificar archivos; después decidió no cambiar código
+del sensor y autorizó documentar todo, commit y push a GitHub.
+
+Conclusión: protocolo compatible con TRIG50µs, mínimo100ms, captura TIM1_CH3
+a1MHz/16bits y rango20–4000mm. Se conservan driver/API/rutas us015, seis tareas,
+colas, prioridades y todos los parámetros. RANGO también cubre overflow con
+subida; ECO_INCOMPLETO es timeout software con subida. La auditoría documenta
+ventana de cambio de polaridad y recuperación sólo si vuelve una señal válida.
+No aplicar guardas, reclasificación de errores ni resets por inferencia:
+el usuario decidió conservar el código. Ver docs/pruebas/18-hc-sr04-compatibilidad.md.
+
+README actualizado; nuevos docs/arquitectura-actual.md y funcionamiento-actual.md
+describen qué tarea ejecuta, espera y entrega cada módulo, más protocolo y fallos.
+El informe para el chat y la especificación base enlazan ese estado vigente.
+No se repitieron builds/tests por esta edición documental. Los resultados del
+bloque de integración siguiente pertenecen a la implementación anterior19/10.
+No se cargó firmware ni operó hardware desde el agente. La mejora física es
+observación cualitativa del usuario; no valida por sí sola memoria ni la matriz
+completa. Heap992bytes es banco init, no medición de placa.
+
+Publicación autorizada: rama feature/arquitectura-freertos, posterior a096c90c.
+El cierre reúne código de integración, tests y documentación que estaban sin
+commit, más el registro HC-SR04. Consultar git log para su hash y comprobar
+origin al sincronizar. .settings/stm32cubeide.project.prefs conserva cambios
+personales y se excluye; builds/Debug/Release y metadata no se versionan.
+
+---
+# Implementación vigente — 19/10/2026, seis tareas y protocolo final
+
+Pedido del usuario: implementar las correcciones del contraste con
+docs/referencias/arquitectura_freertos_completa.md, leer la documentación del
+repo y actualizar el informe para el chat. Autorizó concretar el protocolo
+simple GET_STATUS/SET_THRESH y respuestas MEAS/STATUS/ACK/ERR.
+
+Default ahora APP_APLICACION_COMPLETA=9. Seis tareas App: Botón3,
+Periódica/LED2, Control/RX/TX1. Pilas Botón/Periódica/Control/RX384palabras,
+LED/TX256. Modo8 conserva integración local y1..7 ensayos excluyentes.
+uart_init ya no crea tareas; uart_procesar_tx consume una trama, App crea TX
+también para ensayos6/7 a la prioridad anterior2. Ports/Core/IOC/IRQ no cambiaron.
+
+Estado de Control preparado antes del scheduler; único escritor operativo,
+origen de última válida separado del último intento. Evento tipado de sensor,
+consulta y umbrales, cola4 con envío0 y descarte contado; buzón LED1 overwrite.
+GET_STATUS no mide; SET_THRESH valida20<=U1<U2<=4000 y recalcula LED con cache.
+Defaults200/600mm y semiperíodos100/250/1000ms. RX63caracteres/200ms con descarte
+hasta terminador; respuestas<=96bytes. Ver docs/protocolo-uart.md.
+
+Pruebas C ARM con dobles: App114+29+101+133+557, UART141+45+214,
+sensor72+62, botón50+15 y arranque15:1548checks sin fallos. Cuatro ports y
+nueve modos App con Werror/capas pasaron. Builds aislados Debug GCC13.3 sin
+errores/warnings: modo7 text39140/data192/bss15776, modo8 31836/16/15592,
+modo9 38980/96/15936. No sobrescriben Debug/Obligatorio.elf. Build reproducible
+con python tests/app/build.py; tests/app/README.md explica los bancos.
+
+Banco init con kernel/heap reales, ports simulados y CMSIS real: modo8
+14checks/4992bytes libres, modo9 20checks/992bytes libres, antes del scheduler.
+DefaultTask transitoria prioridad3/128palabras, autoeliminación existente;
+Idle estático. Heap12288 y linker64K/20K conservados. Margen ajustado:
+falta medir pilas, mínimo de heap y concurrencia en placa. Evento de sensor
+anterior realmente28bytes, no32 como decía etapa16; sobre actual32bytes.
+
+Se leyó documentación propia y referencias DOCX/PDF, con registro de alcance
+en docs/referencias/lectura-documentacion-19-oct.md. Informe actualizado:
+docs/referencias/informe_codex_contraste_arquitectura.md. Prueba física siguiente:
+docs/pruebas/17-integracion-uart-final.md. Puente ESP compiló para NodeMCU1.0,
+core3.1.2; sólo se cambió banner a GET_STATUS. No se cargó firmware ni se
+operó hardware. Confirmaciones previas del sensor/botón/LED se conservan;
+no atribuirlas a la aplicación final recién integrada.
+
+Git: C:/Dev/Obligatorio, rama feature/arquitectura-freertos, base096c90c ya
+enviada antes a origin por pedido del usuario. En ese momento la integración
+todavía no tenía commit/push; se incorpora al cierre documentado arriba.
+.settings/stm32cubeide.project.prefs tenía cambios
+previos y no se tocó. No sincronizar contra main por asumir el historial.
+
+---
+# Estado anterior — 19/10/2026, integración local de la arquitectura
 
 El usuario aportó docs/referencias/arquitectura-acordada.md y después
 docs/referencias/Arquitectura_FreeRTOS_Obligatorio1.md y autorizó empezar el
@@ -11,7 +90,7 @@ LED. Default todavía APP_PRUEBA_TODO_UART=7. app.c selecciona los grupos de
 tareas de forma excluyente. El modo8 hace primera lectura al comenzar y luego
 cada3s con vTaskDelayUntil; el botón llama la misma rutina de adquisición con
 el mutex del driver, sin calendario compartido ni otra exclusión en App.
-Cola FIFO4 de eventos copiados (32bytes/evento), encolado sin espera y fallo
+Cola FIFO4 de eventos copiados (28bytes/evento, corregido tras revisar ELF), encolado sin espera y fallo
 contabilizado por productor; buzón LED1 con overwrite. Capacidad local, a
 reevaluar con UART. Control es único dueño del estado: última válida y último
 intento separados, orden de admisión numerado por App, errores no borran
@@ -136,7 +215,7 @@ ahora si proba de vuelta
 
 En Arduino IDE:
 
-1. Abrí el [sketch del puente](/C:/Users/Administrator/STM32CubeIDE/workspace_1.19.0/Obligatorio/tools/esp8266/puente_uart/puente_uart.ino).
+1. Abrí el [sketch del puente](tools/esp8266/puente_uart/puente_uart.ino).
 2. Seleccioná **NodeMCU 1.0 (ESP-12E Module)** y **COM3**.
 3. Pulsá **Subir**.
 4. Abrí el monitor serial a **115200**, con **Nueva línea**.

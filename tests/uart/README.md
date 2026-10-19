@@ -13,8 +13,10 @@ Opciones: --compiler ruta/al/gcc.exe, --deps carpeta/con/dependencias/Python.
 Compila en un directorio temporal, con -Wall -Wextra -Werror y ejecuta el C
 real bajo Unicorn Cortex-M3. No accede al ST-Link ni programa firmware.
 
-- driver:126 checks. Captura la tarea real registrada por xTaskCreate y la
-  ejecuta con colas/semaforos/port simulados. Se prueban seis transmisiones:
+- driver:141 checks. Ejecuta la API real uart_procesar_tx de una trama con
+  colas/semaforos/port simulados; prohíbe creación de tareas en el driver.
+  Comprueba exclusión de un segundo consumidor y espera de cola vacía.
+  Se prueban seis transmisiones:
   éxito, inicio fallido, timeout, callback de error y dos éxitos posteriores;
   callbacks duplicados/inactivos y limpieza de semáforo entre operaciones.
   También contrato, limpieza de init fallida, copia de buffers, cola TX llena,
@@ -31,4 +33,6 @@ real bajo Unicorn Cortex-M3. No accede al ST-Link ni programa firmware.
 
 Estas pruebas no modelan electricidad, tiempos de UART, preempción real,
 PuTTY ni el ensamblado final de tareas en placa. Ver
-../../docs/pruebas/07-uart-rx-tx.md para la prueba física pendiente.
+[etapa17](../../docs/pruebas/17-integracion-uart-final.md) para la prueba física
+final pendiente. El parser de214 checks sigue siendo el de comandos temporales;
+el protocolo GET_STATUS/SET_THRESH y su integración se prueban en tests/app.

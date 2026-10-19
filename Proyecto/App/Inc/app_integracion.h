@@ -16,10 +16,20 @@ typedef struct {
     uint32_t pila_boton;
     uint32_t pila_control;
     uint32_t pila_led;
+    uint32_t pila_uart_rx;
+    uint32_t comandos_procesados;
+    uint32_t errores_config;
+    uint32_t errores_linea;
+    uint32_t errores_comando;
+    uint32_t eventos_descartados_rx;
+    uint32_t fallos_envio_control;
+    uint32_t fallos_envio_rx;
+    uint32_t heap_minimo_bytes;
+    bool rx_habilitada;
 } app_integracion_diag_t;
 
 extern volatile app_integracion_diag_t app_integracion_diag;
-/* Etapa local: cuatro tareas. Protocolo y tareas UART finales aún pendientes.
+/* Modo8: cuatro tareas locales. Modo9: agrega UART RX/TX y protocolo final.
  * Una sola llamada antes del scheduler. Un fallo de init es fatal al arranque. */
 bool app_integracion_init(void);
 
