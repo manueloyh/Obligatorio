@@ -1,3 +1,5 @@
+/* Camino comun de las dos lectoras. La aplicacion etiqueta/publica;
+ * el driver es quien serializa las transacciones y espera al hardware. */
 #include "app_adquisicion.h"
 #include "app_eventos.h"
 #include "task.h"
@@ -9,6 +11,8 @@ static QueueHandle_t s_eventos;
 static us015_t *s_sensor;
 static uint32_t s_siguiente_intento;
 
+/* Arranque previo al scheduler: recibe la cola ya creada por integracion.
+ * Solo conserva la instancia si el driver termino correctamente su init. */
 bool app_adquisicion_init(QueueHandle_t eventos)
 {
     if (eventos == NULL || s_sensor != NULL) return false;
@@ -19,6 +23,12 @@ bool app_adquisicion_init(QueueHandle_t eventos)
     return true;
 }
 
+/* Solo desde Periodica/Boton. Devuelve si el evento pudo publicarse, NO si
+ * el sensor midio bien: un SIN_ECO publicado tambien devuelve true.
+ * El ID se asigna antes del mutex del driver e incluye intentos sin TRIG;
+ * puede llegar fuera de orden y puede dar vuelta a0. Control lo compara.
+ * fin_tick marca retorno del driver; medicion.tick es la marca de la valida.
+ * No se conserva un puntero al evento local: xQueueSend copia su contenido. */
 bool app_adquisicion_ejecutar(app_origen_t origen)
 {
     if (s_sensor == NULL ||
@@ -33,6 +43,8 @@ bool app_adquisicion_ejecutar(app_origen_t origen)
     evento.resultado = us015_leer(s_sensor, &evento.medicion,
                                  PRESUPUESTO_SENSOR_MS);
     evento.fin_tick = (uint32_t)xTaskGetTickCount();
+    /* El driver no modifica salida ante error. App deja explicito que no
+     * hay medida util en este evento; Control se guia por resultado. */
     if (evento.resultado != US015_OK)
         evento.medicion = (us015_medicion_t){0};
 

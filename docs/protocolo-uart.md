@@ -1,5 +1,9 @@
 # Protocolo UART de la aplicación final
 
+q_eventos conserva cuatro lugares tras un ensayo con uno sin problemas
+observados por el usuario. La restauración es conservadora; comandos,
+tramas y espera20ms se mantienen. Ver [etapa24](pruebas/24-eventos-cola-uno.md).
+
 Actualizado el 19/10/2026 contra el código de la rama
 `feature/arquitectura-freertos`, base publicada `322ef32`.
 Describe la única aplicación de seis tareas. Los comandos de ensayo fueron
@@ -361,3 +365,7 @@ límites, descarte, configuración y saturación con dobles. La
 [etapa22](pruebas/22-retiro-ticks-periodica.md) registra la última verificación
 de software. Esta ampliación documental no es una prueba física nueva ni
 cambia el protocolo implementado.
+
+El [cierre del desarrollo](cierre-final-desarrollo.md) conecta estos contratos
+con el flujo completo. Los comentarios de App/driver/port explican dónde se
+encuadra, valida, copia y transmite; no agregan comandos ni campos al cable.

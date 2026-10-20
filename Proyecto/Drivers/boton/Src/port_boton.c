@@ -1,3 +1,5 @@
+/* PB13 activo bajo. Esta capa adapta GPIO/EXTI a un aviso del driver;
+ * no cuenta pulsaciones ni implementa la espera de antirrebote. */
 #include "port_boton.h"
 #include "stm32f1xx_hal.h"
 
@@ -5,6 +7,9 @@
 #define PORT_BOTON_GPIO GPIOB
 #define PORT_BOTON_PIN  GPIO_PIN_13
 
+/* Configuracion fina de ambos flancos: la generacion base del IOC no basta
+ * para confirmar liberacion. Limpiar pending previo evita avisos viejos.
+ * Prioridad5 respeta el limite FromISR; listo del driver guarda el arranque. */
 bool port_boton_init(void)
 {
     __HAL_RCC_AFIO_CLK_ENABLE();
@@ -20,11 +25,14 @@ bool port_boton_init(void)
     return true;
 }
 
+/* Traduce nivel electrico bajo a significado logico presionado. */
 bool port_boton_pulsado(void)
 {
     return HAL_GPIO_ReadPin(PORT_BOTON_GPIO, PORT_BOTON_PIN) == GPIO_PIN_RESET;
 }
 
+/* Core llama desde EXTI15_10_IRQHandler. Reconocer solo nuestra linea,
+ * limpiar su pending y avisar; no atender otras lineas del vector compartido. */
 void port_boton_irq(void)
 {
     /* El vector es compartido: atender y limpiar solo nuestra linea 13. */

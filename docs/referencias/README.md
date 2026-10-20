@@ -1,5 +1,9 @@
 # Referencias y plan vigente
 
+El [cierre final del desarrollo](../cierre-final-desarrollo.md) reúne producto,
+trabajo con el equipo y herramientas, flujo, código explicado y validación.
+Los documentos de diseño original deben contrastarse con ese estado final.
+
 ## Arquitectura de aplicación actual — 19/10/2026
 
 Estado implementado: [arquitectura actual](../arquitectura-actual.md) y
@@ -12,8 +16,9 @@ con nota de cierre que distingue el diseño original del código actual.
 Se implementaron las seis tareas y las correcciones identificadas en el
 [informe actualizado para el chat](informe_codex_contraste_arquitectura.md).
 El usuario autorizó concretar [el protocolo simple](../protocolo-uart.md).
-Ver [etapa17](../pruebas/17-integracion-uart-final.md) para builds, evidencia y
-prueba física pendiente. Tras la limpieza sólo se conserva la aplicación final,
+Ver [etapa17](../pruebas/17-integracion-uart-final.md) para la integración
+original y [etapa23](../pruebas/23-memoria-bajo-carga.md) para la confirmación
+funcional del usuario y primera captura física de memoria. Tras la limpieza sólo se conserva la aplicación final,
 sin selector de modos: [registro21](../pruebas/21-limpieza-version-final.md).
 
 Secuencia documental: [arquitectura-acordada.md](arquitectura-acordada.md) →

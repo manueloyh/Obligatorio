@@ -7,6 +7,8 @@
 typedef enum { PORT_INICIO_OK, PORT_INICIO_ECHO_ALTO, PORT_INICIO_NO_LISTO } port_inicio_t;
 
 typedef enum { PORT_ECO_OK, PORT_ECO_INVALIDO, PORT_ECO_DESBORDE, PORT_ECO_AUSENTE } port_eco_estado_t;
+/* Mensaje interno ISR->driver. pulso_us solo es valido con PORT_ECO_OK.
+ * El driver recibe una copia, convierte a mm y decide su rango publico. */
 typedef struct {
     uint32_t pulso_us;
     port_eco_estado_t estado;
@@ -44,11 +46,15 @@ typedef struct {
 } port_us015_diag_t;
 extern volatile port_us015_diag_t port_us015_diag;
 
+/* Privado de plataforma: App usa us015.h. init tras MX_TIM*_Init; iniciar
+ * y cancelar se invocan desde driver con proteccion frente a ISR. Ninguna
+ * de estas operaciones espera un eco ni realiza una espera RTOS. */
 bool port_us015_init(void);
 bool port_us015_echo_alto(void);
 port_inicio_t port_us015_iniciar(void);
 void port_us015_cancelar(void);
 bool port_us015_hubo_subida(void);
+/* Core deriva TIM1_CC y TIM1_UP aqui; no llamarlo como una lectura de tarea. */
 void port_us015_irq(void);
 /* Aviso interno port -> driver: copia datos minimos, no calcula distancia. */
 void us015_fin_desde_isr(const port_eco_t *eco);

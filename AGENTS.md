@@ -106,14 +106,38 @@ Sin HAL_Delay después del scheduler, espera activa ni globales como canal princ
 
 ## Verificación y Git
 
+El usuario pidió código explicado y cierre final: docs/cierre-final-desarrollo.md
+incluye producto, trabajo/IA, flujo, lectura de fuentes y validación. Se
+comentaron los31fuentes/headers propios de App/drivers/ports sin cambiar tokens
+de código ni imagen binaria.1452checks C +20de init y capas/ports pasaron.
+
 python tests/app/build.py compila la única versión en build/verificacion-final.
 tests/app conserva Control/adquisición/tareas/protocolo/final y banco init del
 ELF con kernel real/ports simulados, sin scheduler. Drivers tienen bancos separados.
-Los resultados actuales están en docs/pruebas/22-retiro-ticks-periodica.md.
-Heap init992bytes en banco: falta medir pilas, mínimo real y carga en placa.
+Ensayo cerrado en docs/pruebas/24-eventos-cola-uno.md: longitud4 restaurada.
+Heap init992bytes en build aislado; el banco con ELF local de CubeIDE dio1000bytes.
 
-Rama feature/arquitectura-freertos. El cierre posterior a62094f2 reúne espera20ms,
-limpieza y retiro del diagnóstico. El usuario autorizó commit/push; consultar
-git log y la rama remota para identificar la versión publicada.
+Confirmación posterior del usuario: la aplicación mide en placa, responde
+al botón y periódicamente, responde comandos, se recupera de errores del
+sensor y detecta comandos inválidos. No seguir marcando esas funciones sin
+probar. No inferir duración, precisión ni valores de memoria no aportados.
+Primera captura física de memoria en etapa23: usuario informó unos5minutos,
+botón repetido, Periódica, comandos erróneos y GET_STATUS. Mínimos de pila
+P287/B286/C214/LED204/RX277/TX176palabras; reserva384 salvo LED/TX256.
+Heap init1000 y mínimo copiado1000bytes; app_rtos_error ninguno.69pulsaciones,
+3errores_comando,1comando procesado,114tramas encoladas/enviadas; descartes
+y fallos mostrados en cero. No confundir heap mínimo copiado con heap actual
+ni atribuir cobertura a SET_THRESH/saturación/encuadre no informados en esta corrida.
+tools/openocd/memoria.gdb usa diagnósticos existentes sin cambiar firmware.
+El usuario pospuso memoria y confirmó que cola1 funcionó sin problemas
+observados. Pidió restaurar4 por conservadurismo: no reabrir el ensayo ni
+marcarlo pendiente de prueba. No inferir contadores, duración o carga no aportados.
+
+Rama de trabajo docs/arquitectura-funcionamiento-protocolo. La anterior
+feature/arquitectura-freertos volvió a62094f2 por pedido del usuario; la
+rama documental conserva la versión limpia. Base previa publicada6a05a74;
+el usuario pidió publicar el cierre de comentarios/memoria/LaTeX en esta
+rama. Consultar git log y la rama remota para identificar el commit final.
+No asumir autorización de futuras publicaciones por este pedido ya completado.
 No descartar cambios locales por sincronizar. Git guarda versiones, GitHub las
 comparte; el chat no viaja, CONTINUAR.md conserva el estado de trabajo.

@@ -4,7 +4,25 @@ Aplicación STM32 con FreeRTOS, sensor HC-SR04, LED por rangos, pulsador para
 lectura adicional y UART de consulta/configuración. Leer primero
 [CONTINUAR.md](CONTINUAR.md) y [AGENTS.md](AGENTS.md) para continuar el trabajo.
 
+El [cierre final del desarrollo](docs/cierre-final-desarrollo.md) reúne cómo
+trabajamos, el producto, las decisiones y la validación. Incluye un flujo
+breve y un recorrido por los fuentes ahora comentados, desde las tareas
+hasta los cuatro drivers y sus ports.
+
+El flujo principal es: Periódica/Botón → adquisición exclusiva → eventos →
+Control → orden LED y telemetría. Los comandos recorren ISR UART → RX/parser
+→ Control → cola TX → tarea transmisora. Las esperas liberan CPU y las colas
+transportan copias; los diagnósticos se usan sólo para observar.
+
 ## Estado vigente — 19/10/2026
+
+**q_eventos conserva cuatro lugares**, con espera máxima de publicación de20ms.
+El usuario probó longitud1 sin problemas observados y decidió restaurar4
+por margen conservador ante ráfagas. Ver [resultado del ensayo](docs/pruebas/24-eventos-cola-uno.md).
+Primera medición de memoria en placa recibida: unos5minutos de uso informados,
+69pulsaciones y mínimos libres de pila de704 a1148bytes; heap mínimo copiado
+por Control de1000bytes, sin hook RTOS registrado.
+Ver [captura, cálculos y alcance](docs/pruebas/23-memoria-bajo-carga.md).
 
 El equipo reemplazó físicamente el US-015 por un **HC-SR04** y reportó una
 mejora notable. Se auditó compatibilidad y el usuario decidió conservar
@@ -39,12 +57,14 @@ Las tramas periódicas vuelven a `MEAS,12,350,P` o `ERR,SENSOR,14,4,P`.
 El diagnóstico temporal de tick se retiró tras la comprobación del usuario;
 el calendario de3s se conserva. Ver [registro](docs/pruebas/22-retiro-ticks-periodica.md).
 
-Compilación y pruebas de software pasaron. **La aplicación final aún requiere
-prueba en placa**: [etapa17 y matriz de verificación](docs/pruebas/17-integracion-uart-final.md).
-El banco de init actualizado dejó992bytes de heap libres, con ports simulados
-y sin scheduler: hace falta medir pilas/memoria bajo carga real. No se cargó
-firmware durante esta integración. Se conservan las confirmaciones físicas
-anteriores del sensor simplificado, botón y LED dentro de su alcance.
+Compilación y pruebas de software pasaron. **El usuario confirmó la aplicación
+en placa**: mide, responde al botón y periódicamente, responde a comandos,
+se recupera de errores del sensor y detecta comandos inválidos.
+La [primera captura de memoria bajo carga](docs/pruebas/23-memoria-bajo-carga.md)
+registra los valores reales y sus límites. El banco aislado dejó992bytes
+de heap libres; con el ELF local de CubeIDE el mismo banco dejó1000bytes,
+coincidiendo con la captura de arranque. Ambos bancos usan ports simulados;
+se distinguen de los valores físicos aportados por el usuario.
 
 El [informe para el chat de arquitectura](docs/referencias/informe_codex_contraste_arquitectura.md)
 detalla implementación, decisiones y límites. [Índice de referencias](docs/referencias/README.md)

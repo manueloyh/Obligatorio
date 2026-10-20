@@ -1,8 +1,14 @@
+/* Protocolo puro de texto: RX usa el parser; Control usa formateadores.
+ * No recibe bytes por ISR ni cambia el estado funcional. El encuadre esta
+ * en serial_linea y la validacion de umbrales pertenece a app_control. */
 #include "app_protocolo.h"
 #include "uart_driver.h"
 #include <stdio.h>
 #include <string.h>
 
+/* Consume solo digitos decimales. Verifica overflow ANTES de multiplicar;
+ * signos, espacios y campo vacio se rechazan. Solo mueve cursor/salida al
+ * tener numero valido; el llamador verifica el separador o fin esperado. */
 static bool numero(const char **cursor, uint32_t *valor)
 {
     const char *p = *cursor;
@@ -19,6 +25,9 @@ static bool numero(const char **cursor, uint32_t *valor)
     return true;
 }
 
+/* Recibe texto completo con NUL, sin CR/LF. Construye un temporal: error
+ * deja comando intacto. Aceptar SET_THRESH solo valida sintaxis uint32;
+ * el orden y los limites20..4000 se comprueban cuando Control lo procesa. */
 bool app_protocolo_parsear(const char *linea, app_evento_t *comando)
 {
     app_evento_t nuevo = {0};
@@ -34,13 +43,18 @@ bool app_protocolo_parsear(const char *linea, app_evento_t *comando)
     return true;
 }
 
+/* Uso interno con origenes ya validados por adquisicion. */
 static char origen(app_origen_t valor) { return valor == APP_ORIGEN_BOTON ? 'B' : 'P'; }
 
+/* snprintf devuelve cuanto habria escrito, sin NUL. Rechazar truncamiento
+ * o excesoUART_TX_MAX evita enviar una trama cortada como si fuera completa. */
 static size_t longitud(int n, size_t capacidad)
 {
     return n > 0 && (size_t)n < capacidad && (unsigned)n <= UART_TX_MAX ? (size_t)n : 0U;
 }
 
+/* Telemetria por evento recibido, sin decidir su actualidad. Error no lleva
+ * mm ficticios. P/B terminan ambas tramas; ya no se agrega tick de inicio. */
 size_t app_protocolo_medicion(const app_evento_medicion_t *evento, char *texto, size_t capacidad)
 {
     int n;
@@ -53,6 +67,9 @@ size_t app_protocolo_medicion(const app_evento_medicion_t *evento, char *texto, 
     return longitud(n, capacidad);
 }
 
+/* Fotografia de Control al procesar GET_STATUS. Son11campos tras STATUS:
+ * valida,id/mm/origen/edad validos; id/resultado/origen del ultimo intento;
+ * U1,U2 y semiperiodo. No es nivel del pin ni lectura nueva del sensor. */
 size_t app_protocolo_estado(const app_control_estado_t *s, uint32_t ahora_ms,
                             char *texto, size_t capacidad)
 {
@@ -73,6 +90,8 @@ size_t app_protocolo_estado(const app_control_estado_t *s, uint32_t ahora_ms,
     return longitud(n, capacidad);
 }
 
+/* Se llama despues de configurar: confirma valores ya aplicados en RAM,
+ * no finalizacion fisica del LED ni recepcion remota de esta trama. */
 size_t app_protocolo_ack(const app_control_estado_t *s, char *texto, size_t capacidad)
 {
     int n = snprintf(texto, capacidad, "ACK,SET_THRESH,%lu,%lu\n",

@@ -1,0 +1,716 @@
+% Documento independiente para Overleaf.
+% Compilador: pdfLaTeX. Codificacion: UTF-8.
+% Para integrarlo a otro informe, copiar las ocho secciones del cuerpo
+% y agregar al preambulo principal los paquetes y comandos que se usan aqui.
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{array,booktabs,longtable}
+\usepackage{etoolbox}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\decision}{\par\medskip\noindent\textbf{Decisión.}\ }
+\newcommand{\justificacion}{\par\smallskip\noindent\textbf{Justificación.}\ }
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.18}
+\AtBeginEnvironment{longtable}{\small}
+\setcounter{tocdepth}{1}
+\setlist[itemize]{topsep=3pt,itemsep=2pt}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt}
+\hypersetup{pdftitle={Decisiones de diseño},pdfsubject={Aplicación FreeRTOS de medición de distancia}}
+
+\title{Decisiones de diseño\\\large Sistema de medición de distancia con FreeRTOS}
+\author{}
+\date{19 de octubre de 2026}
+
+\begin{document}
+\maketitle
+
+Este documento explica las decisiones de la aplicación final implementada
+para STM32F103C8T6. Se describen seis tareas, sus comunicaciones y el manejo
+de hardware y errores. Los valores corresponden al código actual, con
+HC-SR04 y el driver que conserva el nombre \texttt{us015}.
+
+Las justificaciones explican el criterio del diseño; no equivalen a una
+demostración de planificabilidad ni a mediciones físicas de latencia.
+Se distingue entre límites configurados y resultados que requieren
+verificación bajo carga.
+
+\tableofcontents
+\clearpage
+
+\section{Elección de tareas}
+
+\decision Dividir la aplicación en seis tareas: Periódica, Botón, Control,
+LED, UART RX y UART TX. Los drivers no crean tareas propias; la aplicación
+las crea y asigna cada responsabilidad.
+
+\justificacion Cada función tiene una condición de activación y una espera
+distinta. Separarlas permite que una adquisición, la espera de un botón o
+la transmisión serial cedan CPU sin detener las otras funciones. La elección
+de seis tareas es una decisión de diseño, no un requisito de FreeRTOS.
+
+\subsection{Periódica}
+
+\decision Ejecutar una primera adquisición al comenzar la tarea y mantener
+luego un calendario de \(3000\,\mathrm{ms}\) con \path{vTaskDelayUntil}.
+
+\justificacion Se obtiene información inicial sin esperar un período
+completo. La referencia temporal absoluta evita sumar deliberadamente el
+tiempo de procesamiento a cada intervalo, como ocurriría al demorar tres
+segundos después de terminar cada lectura. Sólo esta tarea modifica su
+calendario; la lectura por botón no lo reinicia. La planificación o el
+acceso al sensor pueden retrasar el instante físico de disparo.
+
+\subsection{Botón}
+
+\decision Esperar una pulsación estable y ejecutar una adquisición adicional
+mediante la misma rutina que Periódica. El antirrebote es de
+\(30\,\mathrm{ms}\), con confirmación de presión y liberación, sin
+autorrepetición ni pulsación ficticia si el sistema arranca con el botón
+presionado.
+
+\justificacion Se atiende la interacción del usuario independientemente del
+calendario periódico. Una rutina común evita duplicar la lógica de lectura,
+asignación de ID y publicación. No se acumula un historial de solicitudes:
+pulsaciones breves mientras la tarea está midiendo pueden no generar otra
+lectura.
+
+\subsection{Control}
+
+\decision Centralizar en una tarea la propiedad operativa del estado:
+última medida válida, último intento, umbrales y orden de parpadeo.
+Recibe resultados y comandos copiados por una misma cola.
+
+\justificacion Un único escritor evita que varias tareas modifiquen
+simultáneamente la configuración. Control procesa cada evento y calcula
+la salida sin esperar al hardware del sensor. Los diagnósticos globales
+son fotos para depuración, no el canal de comunicación entre tareas.
+
+La última válida y el último intento se conservan por separado, con sus
+respectivos ID y origen. Así, un intento fallido no borra una medida útil
+ni presenta una distancia anterior como si fuera el resultado del fallo.
+La actualidad se determina por orden de solicitud con comparación modular
+de ID de 32 bits, válida con separaciones menores a \(2^{31}\) solicitudes.
+
+\subsection{LED}
+
+\decision Asignar a una tarea la temporización del parpadeo. Control envía
+el semiperíodo; el driver sólo enciende, apaga o alterna el pin.
+
+\justificacion Se separa la política de distancia de la ejecución temporal.
+Control puede procesar nuevos eventos mientras LED espera el próximo cambio.
+Con umbrales iniciales de 200 y 600 mm, se usan semiperíodos de 100, 250 y
+1000 ms, equivalentes a ciclos de 5, 2 y 0,5 Hz.
+
+Una orden con semiperíodo distinto inicia una fase encendida; una equivalente
+no reinicia la fase. Sin medida válida, el LED permanece apagado.
+
+\subsection{UART RX}
+
+\decision Recibir bytes por interrupción, almacenarlos en una cola y
+encuadrar y analizar comandos desde la tarea RX.
+
+\justificacion La ISR conserva un trabajo breve y no ejecuta parser ni
+formateo. La tarea puede validar longitud, caracteres, plazo y sintaxis,
+y entregar comandos a Control sin modificar directamente su estado.
+
+\subsection{UART TX}
+
+\decision Utilizar una única tarea transmisora que consume tramas completas
+copiadas y espera la finalización de una transmisión por interrupciones.
+
+\justificacion Los productores no comparten sus buffers locales con una
+transmisión pendiente. Un único consumidor conserva los límites de trama y
+evita mezclar bytes de respuestas distintas. La espera de fin bloquea la
+tarea y permite ejecutar otras funciones; no es sondeo del periférico.
+
+La tarea CMSIS \texttt{defaultTask} se elimina al ejecutarse e Idle es parte
+del kernel; no representan funciones adicionales del diseño de seis tareas.
+
+\section{Prioridad de cada tarea}
+
+\decision Usar planificación expropiativa y las prioridades nativas de la
+tabla. Entre tareas listas, un número mayor indica mayor prioridad.
+
+\begin{longtable}{@{}L{0.16\textwidth}L{0.10\textwidth}L{0.12\textwidth}L{0.51\textwidth}@{}}
+\toprule
+Tarea & Prioridad & Pila en palabras & Justificación del nivel elegido \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Botón & 3 & 384 &
+Favorecer la atención de la interacción y el inicio de la lectura adicional
+cuando la tarea está lista. La prioridad no elimina el antirrebote ni permite
+usar el sensor mientras otro lector posee su mutex. \\
+Periódica & 2 & 384 &
+Favorecer la activación del calendario frente al trabajo de protocolo y
+procesamiento de eventos de prioridad 1. Se bloquea durante la adquisición
+y entre activaciones. \\
+LED & 2 & 256 &
+Dar precedencia a los cambios visuales temporizados frente al procesamiento
+serial de prioridad 1; sus operaciones son breves y después vuelve a esperar. \\
+Control & 1 & 384 &
+Procesar eventos sin adquirir hardware. Las tareas de mayor prioridad
+ceden CPU en sus esperas; la cola desacopla la generación y el procesamiento. \\
+UART RX & 1 & 384 &
+Procesar texto fuera de ISR. La recepción física se atiende por
+interrupciones y la cola absorbe retrasos cortos de la tarea. \\
+UART TX & 1 & 256 &
+Desacoplar la velocidad serial de los productores; el periférico transmite
+por interrupciones mientras la tarea espera su finalización. \\
+\end{longtable}
+
+Las pilas suman 2048 palabras de 4 bytes, es decir, 8192 bytes, sin incluir
+TCB, Idle ni la tarea transitoria CMSIS. La reserva no prueba que exista
+margen suficiente: debe observarse el mínimo libre de cada pila bajo carga.
+
+\justificacion La prioridad se combina con bloqueos, no con bucles de
+espera activa. El sistema no pretende que Control o UART interrumpan siempre
+a los lectores. Tampoco se deriva de estos niveles una garantía de latencia:
+una carga excesiva puede retrasar Control, llenar colas y producir pérdidas.
+
+\subsection{Prioridades de interrupción}
+
+\decision Mantener TIM1 de captura y desborde, EXTI del botón y USART2
+en prioridad NVIC 5. El proyecto usa 3 bits efectivos; las interrupciones
+del kernel se ubican en 7 y el límite de llamadas \texttt{FromISR} es 5.
+
+\justificacion La sincronización desde ISR debe respetar el límite de
+FreeRTOS. Las interrupciones que llaman al kernel no se colocan en 0--4.
+En NVIC un número menor representa mayor urgencia: su escala es distinta
+de la de tareas. Se mantiene \path{configASSERT} para detectar usos inválidos.
+
+\section{Colas: tipo, tamaño y timeout}
+
+\decision Comunicar tareas mediante copias con recursos acotados. Las colas
+transportan datos; las esperas permiten suspender al consumidor o productor
+sin sondear continuamente.
+
+\subsection{Inventario y dimensionamiento}
+
+\begin{longtable}{@{}L{0.17\textwidth}L{0.22\textwidth}L{0.49\textwidth}@{}}
+\toprule
+Cola & Tipo y tamaño & Decisión y justificación \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\path{q_eventos} &
+FIFO; 4 elementos \path{app_evento_t}, 32 bytes cada uno. &
+Compartir resultados y comandos con Control mediante eventos tipados.
+Cuatro lugares absorben una ráfaga corta sin reservar puestos por productor;
+no garantizan aceptar comandos ilimitados. \\
+\path{q_led} &
+Buzón de longitud 1; \path{app_orden_led_t}, 4 bytes. &
+Sobrescribir con \path{xQueueOverwrite}: sólo interesa la orden vigente.
+Guardar un historial haría aplicar indicaciones atrasadas. \\
+TX del driver UART &
+FIFO; 4 tramas; hasta 96 bytes útiles por trama; elemento de 98 bytes. &
+Copiar longitud y contenido para que el productor reutilice su buffer.
+Cuatro tramas desacoplan ráfagas cortas del enlace a 9600 baudios. \\
+RX del driver UART &
+FIFO; 64 elementos de 8 bytes, con byte y secuencia. &
+Amortiguar retrasos de RX y detectar discontinuidades. La secuencia avanza
+incluso cuando la cola no admite un byte. \\
+Fin de captura del sensor &
+Cola de longitud 1, elemento \path{port_eco_t}. &
+Entregar ancho y estado de captura desde ISR al lector. Una sola transacción
+armada, protegida por mutex, sólo requiere un resultado pendiente.
+Se reinicia antes de armar y al cerrar. \\
+\end{longtable}
+
+Los tamaños en bytes de eventos, LED y UART corresponden al ELF ARM
+verificado. El tipo de fin de captura se dimensiona con
+\path{sizeof(port_eco_t)}, sin asumir el tamaño de un enum. La memoria de
+cada cola también incluye control del kernel y sobrecarga del asignador.
+
+\subsection{Esperas de envío y recepción}
+
+\begin{longtable}{@{}L{0.19\textwidth}L{0.20\textwidth}L{0.49\textwidth}@{}}
+\toprule
+Canal & Espera del productor & Espera del consumidor \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Eventos & Hasta 20 ms; inmediata si hay lugar. &
+Control usa \path{portMAX_DELAY}; espera hasta recibir un evento. \\
+Orden LED & Sobrescritura sin esperar espacio. &
+Indefinida si está apagado; si parpadea, hasta el tiempo restante del
+semiperíodo. Al vencer alterna el LED. \\
+Tramas TX & 0 ms en Control y RX. &
+TX espera hasta 1000 ms una trama. Después de retirarla, la espera de fin
+UART tiene un límite independiente de 250 ms. \\
+Bytes RX & ISR, sin espera. &
+La llamada desde RX tiene presupuesto total de 20 ms, compartido entre
+mutex lector y cola. \\
+Fin de captura & ISR, sin espera. &
+Mínimo entre 100 ms y el presupuesto restante de la lectura de 200 ms. \\
+\end{longtable}
+
+\justificacion Los 20 ms de publicación de eventos ofrecen una oportunidad
+acotada a Control para liberar espacio. No bloquean si ya hay lugar.
+En el sensor se aplican después de liberar el mutex: son adicionales al
+presupuesto de lectura, no una prolongación de su transacción protegida.
+
+Si vence la espera, el evento se descarta y se cuenta. Un comando no
+encolado no se aplica e intenta responder \texttt{ERR,EVENT\_QUEUE};
+un resultado perdido no actualiza Control ni produce su telemetría.
+La pérdida de una trama TX también se cuenta y no genera reintento automático.
+
+El envío TX con espera cero evita detener a Control por la velocidad del
+enlace. Si la cola se llena puede perderse cualquier tipo de respuesta,
+incluido ACK. Una trama ya retirada puede seguir transmitiéndose además de
+las cuatro pendientes en cola. A 9600/8N1, 96 bytes ocupan nominalmente
+100 ms de cable; el USB a 115200 no aumenta la capacidad de ese tramo.
+
+\decision Adoptar estos tamaños como límites de memoria y tolerancia a
+ráfagas, sujetos a validación de carga.
+
+\justificacion La capacidad finita y los contadores hacen explícita la
+saturación. No existe una demostración de ausencia de pérdidas para cualquier
+patrón de entrada, ni un tiempo máximo de respuesta remoto deducible sólo
+de las capacidades de cola.
+
+\section{Semáforos: tipo y timeout}
+
+\decision Utilizar tres mutex y dos semáforos binarios. No se emplea un
+semáforo contador de pulsaciones ni un semáforo de fin del sensor: este
+último aviso contiene datos y se implementa mediante la cola anterior.
+
+\begin{longtable}{@{}L{0.20\textwidth}L{0.13\textwidth}L{0.55\textwidth}@{}}
+\toprule
+Recurso privado & Tipo & Timeout y función \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Sensor: exclusión &
+Mutex &
+App solicita lectura con 200 ms totales. La toma del mutex puede consumir
+ese presupuesto; lo restante limita intervalo mínimo y espera ECHO.
+Se libera al cerrar la transacción. \\
+Botón: exclusión &
+Mutex &
+La aplicación llama a la API con presupuesto total de 1000 ms.
+Incluye adquirir el mutex y esperar presión estable; no se agregan
+1000 ms nuevos después de tomarlo. \\
+Botón: cambio &
+Binario &
+La ISR señala un flanco. La tarea espera hasta el plazo restante de la API
+o el tiempo necesario para completar el antirrebote, lo que corresponda.
+Sin cambios por confirmar puede esperar el resto del presupuesto. \\
+UART RX: lector &
+Mutex &
+Presupuesto total de 20 ms desde la aplicación, incluyendo mutex y espera
+de byte. Evita dos consumidores simultáneos modificando el seguimiento
+de secuencia. \\
+UART TX: fin &
+Binario &
+Hasta 250 ms después de iniciar TX. Se vacía con toma de 0 ms antes de
+iniciar y al cerrar, para no aceptar una finalización antigua.
+La ISR lo entrega al completar la transmisión. \\
+\end{longtable}
+
+\subsection{Justificación de los mutex}
+
+\justificacion El mutex del sensor protege la transacción completa,
+incluida la separación mínima entre disparos, para que Periódica y Botón
+no mezclen armado, flancos o resultados. No se agrega otro mutex en App.
+
+Los mutex de FreeRTOS permiten herencia de prioridad: si Botón espera
+por el sensor poseído por Periódica, se puede elevar temporalmente la
+prioridad del propietario. Esto no permite interrumpir la transacción ni
+garantiza una latencia absoluta.
+
+Botón y RX tienen un consumidor habitual, pero sus mutex preservan la
+exclusión de las API ante llamadas concurrentes. Un mutex no se toma ni
+se libera desde una ISR.
+
+\subsection{Justificación de los binarios}
+
+\justificacion El semáforo de cambio del botón sólo necesita avisar que
+hay actividad; los rebotes pueden agruparse. Un contador de flancos y el
+tick del último cambio, leídos de forma consistente, permiten confirmar
+estabilidad. El semáforo no es un historial de pulsaciones.
+
+El semáforo de fin TX señala que el periférico terminó la operación;
+el estado de éxito se conserva por separado. Su entrega no es un ACK del
+receptor remoto. Las ISR usan las variantes \texttt{FromISR} y solicitan
+cambio de contexto cuando corresponde.
+
+No se usa un mutex para el estado de Control ni para el parpadeo: cada
+uno tiene una tarea propietaria y recibe mensajes copiados.
+
+\section{Hardware: pinout}
+
+\decision Mantener el mapeo de la tabla, que separa señales de medición,
+interacción, comunicación y depuración.
+
+\begin{longtable}{@{}L{0.18\textwidth}L{0.23\textwidth}L{0.47\textwidth}@{}}
+\toprule
+Función & Pin o conexión & Decisión y justificación \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+TRIG del HC-SR04 &
+PA6 / TIM3\_CH1 &
+Generar el pulso por hardware con un canal de temporizador. El disparo no
+depende de mantener ocupada una tarea durante microsegundos. \\
+ECHO del HC-SR04 &
+PA10 / TIM1\_CH3 &
+Capturar flancos por hardware y separar la medición en microsegundos
+del tick del sistema operativo. \\
+LED externo &
+PB12; activo alto &
+PB12 a resistencia de \(330\,\Omega\), ánodo del LED; cátodo a GND.
+El alto enciende y el estado inicial es apagado. \\
+Pulsador &
+PB13 a GND; pull-up interno &
+Nivel bajo significa presionado. EXTI13 observa ambos flancos para
+confirmar presión y liberación mediante antirrebote en tarea. \\
+UART STM32 &
+USART2: PA2 TX y PA3 RX &
+Reservar un enlace full-duplex a 9600/8N1 para comandos y telemetría. \\
+Puente ESP8266 &
+PA2 TX a D5/GPIO14 RX; D6/GPIO12 TX a PA3 RX &
+Cruzar TX/RX y compartir GND. USB/Monitor Serial a 115200; el puente
+reenvía bytes y la STM32 interpreta las órdenes. \\
+Depuración &
+PA13 SWDIO, PA14 SWCLK y GND &
+Conservar SWD con ST-Link separado del enlace UART. No asumir puerto
+serial virtual a través de SWD. \\
+\end{longtable}
+
+\subsection{Adaptación de ECHO y alimentación}
+
+\decision Mantener el divisor: ECHO pasa por el contacto de prueba y una
+resistencia de \(10\,\mathrm{k}\Omega\) al nodo PA10; desde ese nodo hay
+\(18\,\mathrm{k}\Omega\) a GND. El contacto abierto deja la entrada baja
+mediante la resistencia a tierra.
+
+\justificacion Adaptar la amplitud de ECHO al dominio lógico de 3,3 V.
+Para una entrada ideal de 5 V, el cálculo nominal es:
+\[
+ V_{\mathrm{PA10}} =
+ 5\,\mathrm{V}\,
+ \frac{18\,\mathrm{k}\Omega}{10\,\mathrm{k}\Omega+18\,\mathrm{k}\Omega}
+ \simeq 3{,}21\,\mathrm{V}.
+\]
+Es un valor calculado, no una medición de alimentación.
+
+El montaje reportado alimenta STM32 a 3,3 V desde ST-Link y el sensor desde
+una salida marcada 5 V, con GND común. La marca no sustituye medir esa
+tensión; el pin 5 V de la STM32 no genera 5 V al alimentarla sólo con 3,3 V.
+
+\decision Conservar los nombres y la API \texttt{us015} al reemplazar
+físicamente el sensor por HC-SR04.
+
+\justificacion La auditoría verificó la compatibilidad del esquema de
+TRIG/ECHO existente y el usuario informó mejora cualitativa. Se evitó
+introducir cambios de driver sin una necesidad identificada; no se atribuye
+al reemplazo una precisión o duración de prueba no registrada.
+
+\section{Periféricos de hardware utilizados}
+
+\begin{longtable}{@{}L{0.16\textwidth}L{0.29\textwidth}L{0.43\textwidth}@{}}
+\toprule
+Periférico & Decisión aplicada & Justificación \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RCC / reloj &
+HSI a 8 MHz, sin PLL; prescalers de timers para cuenta de 1 MHz. &
+Mantener la configuración base; obtener resolución nominal de
+\(1\,\mu\mathrm{s}\) para el sensor sin cambiar el reloj general. \\
+TIM3 CH1 &
+PWM2 en modo de un pulso; PSC 7, ARR 51 y CCR1 2 con reloj de 8 MHz. &
+Producir nominalmente \(2\,\mu\mathrm{s}\) bajos y \(50\,\mu\mathrm{s}\)
+altos; el final del pulso devuelve la salida a bajo. No es PWM continuo. \\
+TIM1 CH3 &
+Captura directa de TI3; 1 MHz, ARR 65535 y filtro IC3F 4.
+Primero subida, luego bajada cambiando polaridad en ISR. &
+Medir ECHO con capturas del timer. Se usa CH3 secuencial, con CH4
+deshabilitado; no se conserva el esquema de captura dual descartado. \\
+TIM1 update &
+Interrupción por desborde. &
+Rechazar el wrap de 16 bits y no convertir un eco largo en una distancia
+corta mediante resta módulo. \\
+GPIO / AFIO / EXTI &
+Salida PB12, entrada PB13 con pull-up, EXTI13 ambos flancos y funciones
+alternativas de timers/UART. &
+Usar cada señal con su función física; separar detección de flanco de
+antirrebote y lógica de aplicación. \\
+USART2 &
+9600 baudios, 8N1; TX por interrupción y RX por interrupción de un byte;
+sin DMA ni control de flujo. &
+Mantener el transporte acordado con un port simple y colas copiadas.
+El parser se ejecuta en tarea y no en la ISR. \\
+TIM4 &
+Base de tiempo HAL de 1 ms. &
+Separar el tiempo de HAL del tick del kernel y no reutilizar este timer
+para el sensor. \\
+SysTick / PendSV / SVC &
+Infraestructura temporal y de cambio de contexto de FreeRTOS;
+tick de 1000 Hz. &
+Administrar demoras y bloqueos en milisegundos; el tick no mide
+el ancho ECHO en microsegundos. \\
+NVIC / SWD &
+Prioridades de interrupción compatibles con FreeRTOS y depuración por SWD. &
+Sincronizar ISR con tareas y conservar el acceso de depuración.
+No agregar remapeos preventivos que modifiquen ese acceso. \\
+\end{longtable}
+
+\decision Convertir el ancho del eco a milímetros con aritmética entera:
+\[
+ d_{\mathrm{mm}} =
+ \left\lfloor\frac{17\,t_{\mu\mathrm{s}}+50}{100}\right\rfloor .
+\]
+
+\justificacion Con velocidad de referencia de \(340\,\mathrm{m/s}\) y
+recorrido de ida y vuelta, el factor es \(0{,}17\,\mathrm{mm}/\mu\mathrm{s}\).
+El término 50 realiza redondeo al milímetro sin usar punto flotante.
+Se admiten distancias convertidas entre 20 y 4000 mm; eso expresa el criterio
+del software, no una calibración del sensor ni compensación de temperatura.
+
+\section{Situaciones de error y actuación}
+
+\subsection{Errores de adquisición}
+
+\decision Devolver un estado explícito, conservar la salida del driver
+intacta ante error y permitir otro intento después de limpiar la transacción.
+App publica el código y el origen; Control no reemplaza una válida por datos
+inválidos.
+
+\begin{longtable}{@{}L{0.18\textwidth}L{0.31\textwidth}L{0.39\textwidth}@{}}
+\toprule
+Código & Situación detectada & Actuación y motivo \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1: PARAM &
+Argumentos inválidos o timeout fuera del rango de la API. &
+Rechazar la llamada. App usa instancia fija y 200 ms, por lo que no es
+un resultado esperado en el flujo normal. \\
+2: STATE &
+Driver no listo o lectura sin scheduler en ejecución. &
+Rechazar el uso fuera de contrato. Si falla la inicialización general,
+el arranque se detiene en lugar de continuar parcialmente. \\
+3: OCUPADO &
+No se obtiene el mutex o no queda presupuesto para respetar el intervalo
+mínimo entre disparos. &
+No iniciar una transacción sin presupuesto. Si ya se había tomado el
+mutex, cerrar y liberarlo. \\
+4: SIN\_ECO &
+No hay subida antes del límite de captura o espera. &
+Informar ausencia de información y cerrar. No identificar automáticamente
+la causa física como sensor desconectado. \\
+5: Eco incompleto &
+Hubo subida y no bajada al vencer la espera software. &
+Cancelar captura, descartar avisos tardíos y liberar el recurso. \\
+6: ECHO\_ALTO &
+Entrada alta antes de armar captura. &
+Rechazar sin emitir TRIG. No intentar bajar por software una señal
+físicamente sostenida por el sensor. \\
+7: RANGO &
+Desborde TIM1 después de una subida, o pulso completo convertido fuera de
+20--4000 mm. &
+Rechazar la medida. No calcular por resta módulo un ancho desbordado;
+RANGO no implica exclusivamente un objeto lejano. \\
+8: CAPTURA &
+Rechazo de inicio por otra causa, sobrecaptura, orden inválido o pulso
+ya bajo al atender la subida. &
+Descartar captura inconsistente y permitir que un intento posterior
+vuelva a armar desde un estado limpio. \\
+\end{longtable}
+
+TIM1 tiene una ventana absoluta desde el armado de
+\(2^{16}\,\mu\mathrm{s}=65{,}536\,\mathrm{ms}\). Sin subida al desborde se
+informa SIN\_ECO; con subida, RANGO. Una ausencia de bajada puede producir
+ECO\_INCOMPLETO por timeout software o RANGO por desborde: son límites distintos.
+
+\justificacion La aplicación conserva la última distancia y frecuencia
+válidas ante un fallo; sin válida mantiene el LED apagado. Se transmite
+\texttt{ERR,SENSOR,id,codigo,origen} si el evento llega a Control y puede
+encolarse la trama. STATUS separa la válida conservada del intento fallido
+y permite observar antigüedad.
+
+No se reinicia eléctricamente el sensor, no se detecta presencia física
+ni se impone una estabilización específica tras reconectar. Si vuelve a
+responder, un intento posterior puede recuperarse sin otra inicialización;
+si ECHO permanece alto, seguirá siendo rechazado.
+
+\subsection{Errores de protocolo, recepción y transmisión}
+
+\decision Validar por etapas: encuadre en RX, sintaxis del comando y
+condiciones de configuración en Control.
+
+\justificacion Cada etapa rechaza el problema antes de que modifique el
+estado. La aplicación admite ASCII imprimible, hasta 63 caracteres por línea
+y CR/LF/CRLF. Una línea parcial vence a los 200 ms observados por la tarea;
+no es una medición de llegada de bytes en el cable.
+
+\begin{longtable}{@{}L{0.26\textwidth}L{0.62\textwidth}@{}}
+\toprule
+Situación & Actuación \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Línea larga, carácter inválido, discontinuidad o línea incompleta &
+Intentar informar LINE\_LONG, CHAR, RX\_LOSS o INCOMPLETE y descartar hasta
+terminador. La línea siguiente puede recuperarse; no ejecutar el resto
+de un comando dañado. \\
+Comando desconocido o sintaxis inválida &
+Intentar responder \texttt{ERR,COMMAND}; no publicar un comando a Control. \\
+Umbrales no permitidos &
+Responder \texttt{ERR,THRESH} si es posible y mantener ambos umbrales.
+La condición es \(20\leq U_1<U_2\leq4000\), en mm. \\
+Cola de eventos llena tras 20 ms &
+Descartar y contar. Si era comando, no se aplica y se intenta responder
+\texttt{ERR,EVENT\_QUEUE}. Si era medida, Control no la conoce. \\
+Cola TX llena &
+Descartar y contar sin bloquear al productor. Un ACK perdido no revierte
+umbrales que Control ya aplicó; consultar STATUS. \\
+Fallo o timeout TX &
+Cancelar sólo TX, contar el fallo y consumir la trama sin retransmisión.
+RX se conserva. Puede haberse emitido un prefijo de trama sin terminador. \\
+Error RX o fallo de rearme &
+Marcar discontinuidad. El port intenta rearmar recepción y la tarea vuelve
+a intentar habilitarla; si no puede, espera 20 ms antes de continuar. \\
+\end{longtable}
+
+La aceptación de una trama por la cola no confirma entrega; la finalización
+del periférico tampoco es una confirmación de la PC. Los mensajes de error
+comparten TX y pueden perderse. GET\_STATUS consulta estado sin medir;
+SET\_THRESH cambia ambos umbrales en RAM y recalcula el LED. Reiniciar
+restablece 200/600 mm.
+
+\subsection{Errores internos y memoria}
+
+\decision Detener el arranque ante fallo de inicialización de recursos o
+creación de tareas. En ejecución, un error de API del LED incrementa su
+contador, intenta apagarlo y suspende la tarea; un error de botón distinto
+del timeout incrementa el fallo y suspende su tarea.
+
+\justificacion No continuar repitiendo operaciones fuera de contrato ni
+crear un bucle que monopolice CPU. La suspensión no tiene recuperación
+automática implementada. Un timeout normal de espera de pulsación o de cola
+TX vacía no se interpreta como un fallo del sistema.
+
+Los hooks de falta de memoria y desborde de pila registran
+\path{app_rtos_error}, aplican el enmascaramiento del port y quedan en bucle
+de detención. Se conservan \path{configASSERT} y los mínimos libres de pila
+y heap como diagnóstico.
+
+El linker limita Flash a 64 KiB y RAM a 20 KiB; el heap del kernel es de
+12288 bytes. El banco de init con kernel real y ports simulados registró
+992 bytes libres antes del scheduler. Ese dato no es margen de pila ni
+medición física bajo carga; no justifica aumentar memoria sin evidencia.
+
+\section{Secciones críticas}
+
+\decision Reservar \path{taskENTER_CRITICAL} y \path{taskEXIT_CRITICAL}
+para operaciones breves que deben ser consistentes frente a cambios de
+contexto o ISR. Usar mutex para exclusión entre tareas y objetos bloqueantes
+para esperar eventos.
+
+\justificacion Mantener un mutex durante la captura permite que otra tarea
+ejecute mientras se espera. Mantener una sección crítica durante todo ECHO,
+UART o antirrebote retrasaría las interrupciones necesarias para terminar
+esas operaciones.
+
+\begin{longtable}{@{}L{0.18\textwidth}L{0.35\textwidth}L{0.35\textwidth}@{}}
+\toprule
+Módulo & Región protegida & Riesgo que evita \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Adquisición &
+Incremento y asignación del ID compartido por Periódica y Botón. &
+Asignar ID repetidos o perder incrementos al intercalarse dos lectores.
+La lectura del sensor y la publicación se hacen fuera de la sección. \\
+Sensor &
+Cancelar intento previo, reiniciar cola de fin, armar captura/TRIG y registrar
+el disparo. &
+Aceptar un aviso viejo como resultado de la transacción nueva o atender
+una ISR mientras el armado aún está incompleto. \\
+Sensor &
+Al vencer espera: leer si hubo subida y cancelar; al cerrar: cancelar y
+reiniciar la cola. &
+Clasificar con estado cambiante por ISR o dejar una finalización tardía
+para el siguiente lector. El mutex se libera después del cierre. \\
+Botón &
+Foto de contador de cambios, tick del último flanco, nivel físico y tick actual. &
+Combinar datos de antes y después de una ISR y calcular incorrectamente
+el tiempo de estabilidad. El antirrebote y la espera ocurren fuera. \\
+UART TX &
+Comprobar/reservar y liberar la bandera de consumidor; preparar y cerrar TX,
+vaciar aviso viejo y cambiar estado compartido con la ISR. &
+Aceptar dos consumidores, una finalización antigua o un callback contra
+un estado parcialmente actualizado. \\
+UART RX &
+Habilitar/rearmar recepción y actualizar su condición de activa. &
+Que la ISR observe un armado inconsistente. La espera de byte está fuera
+de esta región. \\
+UART: diagnóstico &
+Actualizar contadores de encolado o cola llena. &
+Perder incrementos entre productores concurrentes. El envío a cola se
+realiza fuera de la región crítica de diagnóstico. \\
+\end{longtable}
+
+Ejemplo real de la región mínima de App:
+\begin{verbatim}
+taskENTER_CRITICAL();
+evento.intento = ++s_siguiente_intento;
+taskEXIT_CRITICAL();
+\end{verbatim}
+
+En Cortex-M3 el port usa BASEPRI para enmascarar las interrupciones del nivel
+permitido por el kernel. Con el límite configurado en 5, quedan bloqueadas
+las de prioridad numérica 5--7 durante la región; las más urgentes 0--4 no
+se enmascaran por ese mecanismo y no deben acceder al kernel. No equivale
+a deshabilitar universalmente todas las interrupciones.
+
+Las tomas de semáforo de 0 ms dentro de la preparación/cierre TX sólo vacían
+avisos y no esperan. No se ejecuta dentro de estas regiones ninguna espera
+con timeout positivo, formateo de tramas ni medición completa. Las API de
+cola también tienen protección interna del kernel, distinta de las regiones
+explícitas del código de aplicación.
+
+Las variables \texttt{volatile} compartidas con ISR no reemplazan exclusión
+ni garantizan una foto consistente de varios campos. Los diagnósticos no
+se leen como estado operativo de otra tarea.
+
+\medskip
+\begingroup\small\raggedright
+\textbf{Fuentes de la implementación.}
+Las tareas y colas de App están en \path{Proyecto/App/Src/app_integracion.c};
+la adquisición común en \path{app_adquisicion.c}; el estado y los umbrales
+en \path{app_control.c}. Mutex, semáforos y sincronización de dispositivos
+están en \path{Proyecto/Drivers/us015/Src/us015.c},
+\path{Proyecto/Drivers/boton/Src/boton.c} y
+\path{Proyecto/Drivers/uart/Src/uart_driver.c}.
+Cada port contiene la configuración específica del hardware.
+\path{Core/Inc/FreeRTOSConfig.h} define tick, heap, hooks y límites de ISR.
+
+% Evidencia de software previa: docs/pruebas/22-retiro-ticks-periodica.md.
+% La compilacion del documento no representa una prueba nueva de firmware.
+\par\endgroup
+
+\end{document}

@@ -5,6 +5,9 @@
 #define UART_TX_MAX 96U
 #define UART_TX_COLA 4U
 #define UART_RX_COLA 64U
+/* Estados internos de API, no codigos numericos del protocolo de texto.
+ * ERR_COLA indica que no se encolo la trama; ERR_TX que una trama consumida
+ * no completo su transmision. TIMEOUT de cola vacia es normal en TX/RX. */
 typedef enum {
     UART_OK = 0, UART_ERR_PARAM, UART_ERR_STATE, UART_ERR_COLA,
     UART_TIMEOUT, UART_ERR_OCUPADO, UART_ERR_TX
@@ -12,6 +15,9 @@ typedef enum {
 typedef struct uart_driver uart_driver_t;
 /* Una discontinuidad obliga al consumidor a descartar hasta fin de linea. */
 typedef struct { uint8_t byte; bool discontinuidad; } uart_rx_t;
+/* Solo debugger. enviadas es fin confirmado por periférico, no ACK remoto.
+ * pila_tx_libre_min_palabras se actualiza al tomar una trama en TX; una
+ * siguiente transmision refresca la huella de caminos anteriores. */
 typedef struct {
     uint32_t encoladas, cola_llena, enviadas, fallos_tx;
     uint32_t bytes_rx, descartados_rx, errores_rx, fallos_rearme_rx;

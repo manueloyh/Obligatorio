@@ -2,6 +2,10 @@
 #define PORT_UART_DRIVER_H
 #include <stdbool.h>
 #include <stdint.h>
+/* Interfaz interna: Core crea huart2; el .c valida configuracion y usa HAL.
+ * init antes del scheduler. activar_rx/iniciar_tx/cancelar_tx desde driver
+ * en sus regiones criticas; irq desde el vector USART2 de Core. Los buffers
+ * prestados a IT deben seguir vivos hasta finalizacion o cancelacion. */
 bool port_uart_init(void);
 bool port_uart_activar_rx(void);
 bool port_uart_iniciar_tx(const uint8_t *datos, uint16_t longitud);

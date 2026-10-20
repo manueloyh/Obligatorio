@@ -1,6 +1,65 @@
 # Estado vigente — 19/10/2026, sólo aplicación final
 
-Pedido actual: guardar y publicar la actualización documental en una rama nueva,
+Pedido de publicación: commit y push del cierre en la rama actual, incluyendo
+comentarios, LaTeX, evidencia de memoria y ensayo de cola. Excluir preferencias
+personales y artefactos de build. Consultar git log/remoto para el commit final.
+
+Pedido actual completado: comentar App, cuatro drivers y sus ports para
+comprender/defender el código; actualizar Markdown y crear cierre final.
+Los31fuentes/headers propios tienen comentarios de contexto, esperas,
+unidades, contratos, propiedad y pasos de captura/rearme/error. Sin cambios
+de lógica: comparación lexical sin comentarios/espacios idéntica e imagen
+binaria aislada idéntica antes/después. Build0errores/0warnings;1452checks C,
+20de init y checks de capas/ports pasaron. El build conserva tamaños/heap992.
+Nuevo docs/cierre-final-desarrollo.md: producto, cómo trabajamos (incluye IA),
+evolución, flujo breve, recorrido de fuentes, APIs RTOS y evidencia separada.
+README, arquitectura/funcionamiento/protocolo e índices enlazan el cierre.
+La revisión no implicó carga ni control de hardware; su publicación fue
+solicitada en el pedido de cierre posterior.
+
+Trabajo anterior: analizar primera captura de memoria bajo carga del usuario.
+R1 en docs/pruebas/23-memoria-bajo-carga.md: unos5minutos, botón repetido,
+Periódica, comandos erróneos y GET_STATUS;69pulsaciones. Mínimos libres de
+pila P287/B286/C214/LED204/RX277/TX176palabras, equivalentes a
+1148/1144/856/816/1108/704bytes. Todas conservan más de la mitad según las fotos.
+Heap init1000 y mínimo copiado1000bytes; no hay hook RTOS ni descartes/fallos
+en los contadores mostrados.3errores_comando,1comando procesado,114TX correctas.
+Heap actual no capturado. No se infiere cobertura de SET_THRESH/saturación/MSP.
+Banco local con Debug/Obligatorio.elf pasó20checks y dio1000/1000bytes,
+consistente con la captura; el build aislado anterior da992/992. No asumir
+identidad del firmware cargado por esa coincidencia. Se conservan reservas.
+
+Trabajo anterior: restaurar q_eventos de longitud4 por conservadurismo.
+El usuario informó que con longitud1 no observó problemas. Ensayo cerrado,
+sin inferir contadores, duración o carga no aportados en ese ensayo de cola.
+Restaurado EVENTOS_CAPACIDAD=4U en app_integracion.c, conservando espera20ms,
+seis tareas, prioridades, pilas y todas las otras colas. Ver etapa24.
+Build final0errores/0warnings; adquisición46/tareas112/final557,715checks
+correctos. Banco init20checks: longitud4, elemento32bytes, heap992bytes
+libres con kernel real/ports simulados; no es memoria en placa bajo carga.
+El agente no cargó firmware ni operó hardware. Para volver a ejecutar4,
+el usuario debe recompilar y cargar la versión restaurada.
+
+Trabajo previo: preparación de memoria bajo carga tras validación en placa.
+El usuario confirmó medición, botón, periodicidad, comandos, recuperación
+de errores del sensor y comandos inválidos. Preparado procedimiento en
+docs/pruebas/23-memoria-bajo-carga.md y comando de sólo lectura en
+tools/openocd/memoria.gdb. Usa fotos de las seis pilas y símbolos heap_4;
+validado con ELF local sin conectar al target. La primera captura ya fue recibida (R1).
+Esa preparación no cambió firmware; no hubo carga ni control del depurador por el agente.
+El usuario pidió simplificar la guía: la etapa23 empieza ahora con lectura
+manual en Expressions (cuatro expresiones, sin GDB obligatorio). Solicitó
+probar q_eventos de longitud1 después de la captura con4; el pedido más
+posterior sustituyó ese orden. Ahora el ensayo ya terminó y se vuelve a4.
+
+Trabajo anterior: documento LaTeX de decisiones de diseño para Overleaf.
+Archivo nuevo: docs/latex/decisiones-de-diseno.tex, independiente con preámbulo
+y ocho secciones: tareas, prioridades, colas, semáforos, pinout, periféricos,
+errores y secciones críticas. Cada decisión tiene justificación basada en código.
+Compilado con pdfLaTeX: 11 páginas, sin errores ni warnings; render revisado.
+Salidas de comprobación en build/latex-diseno, ignoradas por Git. Sin cambios
+de firmware ni pruebas físicas nuevas; el .tex sigue local, sin commit/push.
+La actualización documental anterior se publicó en la rama
 docs/arquitectura-funcionamiento-protocolo, creada desde322ef32.
 Los tres documentos se contrastaron con fuentes reales: responsabilidades,
 tareas/colas, secuencias, campos, gramática, errores, saturación y recuperación.
@@ -21,7 +80,7 @@ Se mantienen seis tareas/prioridades/pilas, eventos4x32bytes con espera máxima
 P/B, sin tick inicial. Periódica sigue cada3s; fin_tick y antigüedad se conservan.
 HC-SR04 usa driver/API us015 sin modificarlo.
 
-La limpieza conserva tests automatizados actuales y adapta el banco de tareas
+Evidencia anterior con cola4: la limpieza conserva tests y adapta el banco de tareas
 al arranque de seis tareas. Se retiró sólo el banco del protocolo temporal.
 Tras retirar el tick: App114/46/112/238/557checks, total1067;
 todos pasaron. Build final aislado GCC Debug sin errores/warnings ni HAL/main.h
@@ -36,19 +95,25 @@ Ver tests/app/README.md. En CubeIDE: guardar, F5, Clean Project y Build Project
 para quitar referencias generadas a fuentes retirados. No regenerar IOC.
 
 Leer README.md, docs/arquitectura-actual.md, funcionamiento-actual.md y
-protocolo-uart.md. Registro actual: docs/pruebas/22-retiro-ticks-periodica.md.
+protocolo-uart.md y docs/cierre-final-desarrollo.md. Evidencia física en etapa23,
+ensayo cerrado en24 y resultados de software del comentado en el cierre.
 Los documentos de pruebas01–21 son registros históricos con índice; no restaurar
 sus modos ni tomar sus cifras como la versión actual. El contexto extenso
 anterior quedó en docs/historico/contexto-antes-limpieza-19-oct.md.
 
-No se operó hardware ni se cargó firmware. La mejora del HC-SR04 es observación
-cualitativa del usuario, sin matriz/precisión/duración inventadas. Pendientes:
-comprobar aplicación completa en placa, pilas/heap bajo carga y tiempos reales.
+El agente no operó hardware ni cargó firmware. La aplicación funcional ya
+fue confirmada por el usuario en placa con el alcance indicado arriba.
+La mejora del HC-SR04 es cualitativa, sin precisión/duración inventadas.
+Primera captura de pilas/heap recibida y documentada; no es cobertura exhaustiva.
 No reintroducir recuperaciones especulativas del sensor.
 
 Git: C:/Dev/Obligatorio, rama actual docs/arquitectura-funcionamiento-protocolo.
-Base publicada322ef32 en feature/arquitectura-freertos: espera20ms, limpieza y
-retiro del tick. Este cierre documental se publica en la rama nueva; consultar
-git log y la rama remota para identificar el commit de documentación. Preferencias
+Base previa publicada6a05a74, sobre322ef32: conserva limpieza, espera20ms,
+retiro del tick y actualización documental. Este cierre agrega comentarios,
+LaTeX y evidencia; identificar el commit publicado con git log/remoto.
+Por pedido posterior del usuario,
+feature/arquitectura-freertos volvió a62094f2; no mover la rama nueva al sincronizar.
+La versión limpia y el LaTeX se conservan en la rama documental. Preferencias
 .settings/stm32cubeide.project.prefs tienen cambios personales y se conservan
-fuera del cambio. Drivers/Core/IOC/linker/configuración compartida sin modificar.
+fuera del cambio. App/drivers/ports solo recibieron comentarios; Core/IOC/linker
+y configuración compartida siguen sin modificar.

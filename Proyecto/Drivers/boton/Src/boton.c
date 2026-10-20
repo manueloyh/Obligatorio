@@ -1,3 +1,6 @@
+/* Driver sin tarea interna: Boton llama esperar_pulsacion y EXTI avisa
+ * actividad. La ISR no decide si una presion es valida; la tarea confirma
+ * silencio de30ms. Solo el nivel/ultimo cambio se conserva, no un historial. */
 #include "boton.h"
 #include "port_boton.h"
 #include "FreeRTOS.h"
@@ -8,6 +11,9 @@
 
 #define ANTIRREBOTE_MS 30U
 
+/* mutex serializa consumidores; cambio agrupa avisos. estable es el estado
+ * confirmado; candidato es el nivel que aun debe completar antirrebote.
+ * Los campos *_isr se leen juntos en critica: volatile no hace esa foto. */
 struct boton {
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t cambio;
@@ -22,8 +28,12 @@ struct boton {
 };
 static struct boton s_boton;
 
+/* Objeto opaco unico. App no ve GPIO ni los recursos de sincronizacion. */
 boton_t *boton_instancia(void) { return &s_boton; }
 
+/* Antes del scheduler. Publica listo solo despues de recursos y port.
+ * Una falta de recursos devuelve STATE y elimina los que alcanzo a crear.
+ * Muestrear el nivel inicial evita contar como nueva una presion de arranque. */
 boton_status_t boton_init(boton_t *dev)
 {
     if (dev != &s_boton) return BOTON_ERR_PARAM;
@@ -45,6 +55,11 @@ boton_status_t boton_init(boton_t *dev)
     return BOTON_OK;
 }
 
+/* Contexto tarea, presupuesto total1..1000ms incluyendo mutex. La app pide1s.
+ * Espera flancos o el tiempo restante de estabilidad, sin sondeo ocupado.
+ * Una presion estable entrega un evento; la liberacion solo rearma la logica.
+ * Conserva estado candidato/estable entre llamadas, pero no eventos pasados.
+ * Timeout/error no modifica la salida del llamador. */
 boton_status_t boton_esperar_pulsacion(boton_t *dev, boton_evento_t *evento,
                                       uint32_t timeout_ms)
 {
@@ -69,6 +84,8 @@ boton_status_t boton_esperar_pulsacion(boton_t *dev, boton_evento_t *evento,
         bool pulsado = port_boton_pulsado();
         TickType_t ahora = xTaskGetTickCount();
         taskEXIT_CRITICAL();
+        /* Un nuevo flanco reinicia el tiempo de silencio aunque al muestrear
+         * el pin ya haya vuelto al mismo nivel. Asi no se ocultan rebotes. */
         if (cambios != dev->cambios_vistos || pulsado != dev->candidato) {
             dev->candidato = pulsado;
             dev->candidato_desde = cambios != dev->cambios_vistos
@@ -78,6 +95,8 @@ boton_status_t boton_esperar_pulsacion(boton_t *dev, boton_evento_t *evento,
         TickType_t usado = ahora - inicio;
         if (usado >= presupuesto) break;
         TickType_t estable_por = ahora - dev->candidato_desde;
+        /* Solo un cambio estable de liberado a pulsado produce BOTON_OK.
+         * Mantener pulsado no cambia estable, por eso no repite eventos. */
         if (dev->candidato != dev->estable && estable_por >= antirrebote) {
             dev->estable = dev->candidato;
             if (dev->estable) {
@@ -99,6 +118,9 @@ boton_status_t boton_esperar_pulsacion(boton_t *dev, boton_evento_t *evento,
     return resultado;
 }
 
+/* EXTI entrega un aviso binario sin esperar. Si varios flancos se agrupan,
+ * contador y tick conservan la existencia/instante del ultimo cambio.
+ * La guarda preScheduler evita usar FromISR antes del arranque del kernel. */
 void boton_cambio_desde_isr(void)
 {
     BaseType_t despertar = pdFALSE;

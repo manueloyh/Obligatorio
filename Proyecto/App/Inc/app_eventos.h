@@ -7,6 +7,9 @@
 #define APP_EVENTOS_ESPERA_PUBLICAR_MS 20U
 
 typedef enum { APP_EVENTO_SENSOR, APP_CMD_ESTADO, APP_CMD_UMBRALES } app_evento_tipo_t;
+/* Sobre copiado por valor: tipo indica que miembro de la union es valido.
+ * SENSOR lleva resultado y origen; UMBRALES lleva ambos valores; ESTADO no
+ * usa datos. No contiene punteros a buffers locales ni referencias a HAL. */
 typedef struct {
     app_evento_tipo_t tipo;
     union {

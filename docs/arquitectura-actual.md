@@ -1,10 +1,19 @@
 # Arquitectura implementada
 
-Actualizado el 19/10/2026 contra la aplicación publicada en `322ef32`,
-rama `feature/arquitectura-freertos`. Existe una sola aplicación final
+Ensayo cerrado: el usuario informó que longitud1 funcionó sin problemas
+observados y decidió conservar4 por margen conservador ante ráfagas.
+La capacidad ya está restaurada; espera20ms, tareas y prioridades se mantienen.
+Ver [etapa24](pruebas/24-eventos-cola-uno.md). Primera captura de memoria en
+placa y sus márgenes documentados en [etapa23](pruebas/23-memoria-bajo-carga.md).
+
+Base funcional publicada en `322ef32`, continuada en
+`docs/arquitectura-funcionamiento-protocolo`. Existe una sola aplicación final
 de seis tareas. La limpieza retiró selector, modos alternativos, app_prueba_*
 y comandos temporales. Los bancos automatizados de tests/ siguen separados
-del firmware. Esta revisión documental no cambia código ni prioridades.
+del firmware. El cierre agregó comentarios en 31 fuentes/headers propios;
+la comparación de código y binario confirmó lógica y prioridades conservadas.
+El [documento de cierre](cierre-final-desarrollo.md) incluye historia,
+flujo breve y recorrido de lectura por tareas, drivers y ports.
 
 Para usar el sistema: [funcionamiento](funcionamiento-actual.md).
 Para interpretar el enlace: [protocolo UART](protocolo-uart.md).
@@ -129,9 +138,9 @@ del asignador: el producto capacidad × elemento sólo mide almacenamiento.
 
 ### Por qué estas capacidades
 
-q_eventos guarda una ráfaga corta de resultados de las dos lectoras y
-comandos, sin reservar lugares por productor. Cuatro elementos no garantizan
-absorber una tasa de comandos ilimitada. La espera de 20 ms permite que Control
+q_eventos conserva cuatro lugares para absorber una ráfaga corta. El usuario
+ensayó uno sin problemas observados, pero decidió mantener cuatro por margen
+conservador. No reserva lugares por productor. La espera de 20 ms permite que Control
 libere espacio sin una espera indefinida; si vence, se pierde el evento y
 el productor cuenta el fallo. Se define en APP_EVENTOS_ESPERA_PUBLICAR_MS.
 
@@ -221,7 +230,11 @@ El banco con kernel/heap reales y ports simulados dejó 992 bytes libres
 antes del scheduler. No mide pila ni mínimo de heap bajo ejecución real.
 Esta revisión sólo actualiza documentación, sin repetir aquellos ensayos.
 
-Se conserva la confirmación del usuario de la mejora cualitativa del HC-SR04
-y de la comprobación del período. Siguen por registrar cobertura integral
-de concurrencia, saturación, reconexión y márgenes bajo carga; no se infieren
-mediciones físicas nuevas a partir de compilación o emulación.
+El usuario confirmó en placa medición, respuesta al botón y periódica,
+comandos, recuperación de errores del sensor y detección de comandos inválidos.
+Se conserva también su observación de mejora cualitativa del HC-SR04.
+La [etapa23](pruebas/23-memoria-bajo-carga.md) registra una primera captura
+física aportada por el usuario tras unos5minutos: mínimo libre de pila entre
+704 y1148bytes, más del50% de la reserva en cada tarea, y heap mínimo copiado
+de1000bytes. Se mantienen pilas y heap. No mide MSP ni cobertura exhaustiva
+de saturación, precisión o todos los caminos; no se infieren valores no aportados.

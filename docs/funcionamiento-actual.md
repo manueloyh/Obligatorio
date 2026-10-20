@@ -1,5 +1,10 @@
 # Funcionamiento actual y comprobación manual
 
+q_eventos vuelve a cuatro lugares con espera20ms. El usuario informó que
+el ensayo de un lugar no mostró problemas; conserva cuatro por margen
+conservador. Ver [resultado](pruebas/24-eventos-cola-uno.md) y
+[primera medición de memoria](pruebas/23-memoria-bajo-carga.md).
+
 Actualizado el 19/10/2026 contra la versión publicada `322ef32`.
 La STM32 ejecuta siempre la aplicación final de seis tareas. El sensor
 físico es HC-SR04 y conserva driver/API us015 tras la auditoría. Esta guía
@@ -8,6 +13,10 @@ capturas ni nuevas pruebas físicas.
 
 Ver [arquitectura](arquitectura-actual.md) para módulos, tareas y colas;
 el [protocolo UART](protocolo-uart.md) detalla campos, errores y límites.
+
+Para una explicación breve del recorrido de medida/comando y del trabajo
+realizado, ver el [cierre final](cierre-final-desarrollo.md). El código propio
+está comentado con contexto de ejecución, esperas, datos y tratamiento de fallos.
 
 ## 1. Preparación y arranque
 
@@ -188,8 +197,10 @@ USB a 115200 no elimina ese límite. No pegar ráfagas para asumir entrega.
 
 ## 7. Comprobación manual propuesta
 
-Estos pasos sirven para registrar evidencia; no describen pruebas nuevas
-realizadas por el agente:
+El usuario confirmó en placa medición, botón, periodicidad, comandos,
+recuperación de errores del sensor y detección de comandos inválidos.
+Los pasos siguientes ayudan a detallar/repetir esa evidencia y completar
+registros; no son pruebas físicas realizadas por el agente:
 
 1. Arrancar STM32 y puente; observar telemetría y consultar GET_STATUS.
 2. Usar distancias de referencia dentro de las tres bandas y registrar
@@ -226,7 +237,8 @@ de software: 1067 comprobaciones App y 20 de init correctas; heap libre de
 992 bytes antes del scheduler con kernel real y ports simulados. No es una
 medición en placa ni un margen de pila. [Cómo compilar/probar](../tests/app/README.md).
 
-El usuario confirmó mejora cualitativa del HC-SR04 y comprobación del período.
-Esas observaciones conservan su alcance; faltan registros integrales de
-saturación, concurrencia, reconexión, referencias de distancia y márgenes de
-memoria bajo carga. Esta actualización sólo modifica documentación.
+El usuario aportó una primera captura tras unos5minutos con botón repetido,
+Periódica, comandos erróneos y GET_STATUS. La [guía y resultados de memoria](pruebas/23-memoria-bajo-carga.md)
+registran los valores: seis pilas con más de la mitad libre según sus fotos,
+heap mínimo copiado1000bytes y sin hook RTOS registrado. No se midió heap
+actual ni MSP. Las instrucciones permiten repetir y ampliar el ensayo.

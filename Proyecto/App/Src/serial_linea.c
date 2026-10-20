@@ -1,5 +1,12 @@
+/* Maquina de encuadre ejecutada solo por RX: acumular o descartar hasta
+ * terminador. La estructura es local a esa tarea, no necesita un mutex.
+ * Separa el transporte de lineas de la gramatica GET_STATUS/SET_THRESH. */
 #include "serial_linea.h"
 
+/* Recibe un byte y su eventual discontinuidad. CR/LF cierran linea y CRLF
+ * se unifica. LISTA deja texto con NUL disponible hasta que nuevos bytes lo
+ * modifiquen; RX debe parsearlo inmediatamente y copiar el comando.
+ * En error se pierde toda la linea, no solo el caracter que fallo. */
 serial_linea_resultado_t serial_linea_byte(serial_linea_t *p, uint8_t b,
                                           bool perdida, uint32_t ahora)
 {
@@ -24,6 +31,8 @@ serial_linea_resultado_t serial_linea_byte(serial_linea_t *p, uint8_t b,
         p->longitud = 0U;
         return resultado;
     }
+    /* Una linea danada nunca entrega un sufijo como comando. El terminador
+     * de arriba es el unico que permite volver a aceptar texto. */
     if (p->descartar) return resultado;
     if (b < 32U || b > 126U || p->longitud >= SERIAL_LINEA_MAX) {
         resultado = p->longitud >= SERIAL_LINEA_MAX ? SERIAL_LARGA : SERIAL_INVALIDA;
@@ -36,6 +45,9 @@ serial_linea_resultado_t serial_linea_byte(serial_linea_t *p, uint8_t b,
     return SERIAL_NADA;
 }
 
+/* Se llama antes de incorporar el siguiente byte, aun si recibir devolvio
+ * timeout. Solo una parcial con contenido vence. Restar uint32 tolera wrap;
+ * ahora es el instante de consumo en tarea, no un timestamp del cable. */
 serial_linea_resultado_t serial_linea_expirar(serial_linea_t *p, uint32_t ahora)
 {
     if (p->longitud && (uint32_t)(ahora - p->ultimo_ms) >= SERIAL_ENTRE_BYTES_MS) {

@@ -3,6 +3,13 @@
 Hay una sola aplicación de seis tareas. Los bancos se ejecutan fuera del
 firmware y no se seleccionan desde un header de modos.
 
+Estado actual: q_eventos restaurada a longitud4, espera20ms. Tras comentar
+los fuentes se repitieron las cinco suites App (1067checks) y el banco init
+(20checks). También pasaron385checks de drivers/ports y el banco de capas.
+La referencia lexical de31fuentes/headers y el binario aislado coincidieron
+antes/después de comentar. Ver [cierre](../../docs/cierre-final-desarrollo.md)
+y [resultado del ensayo de cola](../../docs/pruebas/24-eventos-cola-uno.md).
+
 ## Build reproducible
 
 Desde la raíz, con Python y GCC ARM de CubeIDE instalado en C:/ST:
@@ -53,8 +60,8 @@ python tests/app/check_init.py --deps build/test-deps --elf build/verificacion-f
 Requiere el ELF final con símbolos Debug. Ejecuta app_init con kernel/heap
 reales y ports simulados, sin iniciar scheduler. Crea defaultTask por wrapper
 CMSIS real y comprueba prioridad3, seis tareas App y sus prioridades, colas y
-layouts leídos desde DWARF. Resultado:20checks, heap libre/mínimo992/992bytes.
+layouts leídos desde DWARF. Cola4 restaurada:20checks, heap libre/mínimo992/992bytes.
 Elementos: eventos32, LED4, TX98 y RX8bytes. No ejecuta Idle ni la eliminación
 de defaultTask; tampoco mide pilas o mínimos bajo carga en placa.
 
-[Registro del retiro del tick y sus límites](../../docs/pruebas/22-retiro-ticks-periodica.md).
+[Registro vigente del ensayo y sus límites](../../docs/pruebas/24-eventos-cola-uno.md).

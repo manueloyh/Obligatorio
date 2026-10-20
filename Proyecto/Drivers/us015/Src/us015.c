@@ -1,3 +1,7 @@
+/* Driver de adquisicion usado tambien con HC-SR04. No conoce tareas de App
+ * ni UART: recibe una llamada bloqueante y entrega estado/medida.
+ * Mutex = exclusividad entre lectores; cola eco = fin con datos desde ISR.
+ * Son recursos distintos: el mutex no se entrega desde la interrupcion. */
 #include "us015.h"
 #include "port_us015.h"
 #include "FreeRTOS.h"
@@ -11,6 +15,9 @@
 #define DISTANCIA_MIN_MM 20U
 #define DISTANCIA_MAX_MM 4000U
 
+/* Privado para que App no pueda rearmar, cambiar avisos ni saltar el mutex.
+ * numero cuenta disparos reales; el ID de solicitud de App es independiente.
+ * ultimo_disparo solo se actualiza cuando el port emitio un TRIG. */
 struct us015 {
     SemaphoreHandle_t mutex;
     QueueHandle_t eco;
@@ -21,14 +28,20 @@ struct us015 {
 };
 static struct us015 s_sensor;
 
+/* Un solo reloj de presupuesto para mutex, separacion y espera. Restar
+ * unsigned tolera la vuelta del tick durante estos plazos acotados. */
 static TickType_t restante(TickType_t inicio, TickType_t presupuesto)
 {
     TickType_t usado = xTaskGetTickCount() - inicio;
     return usado < presupuesto ? presupuesto - usado : 0U;
 }
 
+/* Instancia estatica unica; no se reserva memoria del objeto en cada lectura. */
 us015_t *us015_instancia(void) { return &s_sensor; }
 
+/* Una vez, antes del scheduler y con GPIO/timers preparados por Core.
+ * Crea recursos RTOS, configura el port y publica listo al final. Ante fallo
+ * elimina los recursos que alcanzo a crear; no deja una instancia utilizable. */
 us015_status_t us015_init(us015_t *dev)
 {
     if (dev != &s_sensor) return US015_ERR_PARAM;
@@ -46,6 +59,10 @@ us015_status_t us015_init(us015_t *dev)
     return US015_OK;
 }
 
+/* Contexto tarea. App usa200ms; la API admite1..1000ms. La espera de mutex
+ * consume ese mismo presupuesto, no inicia otro al obtenerlo. Tras adquirir
+ * el mutex todas las salidas pasan por cerrar, incluso ECHO alto o timeout.
+ * Solo escribe resultado al validar la captura y su distancia. */
 us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
                           uint32_t timeout_ms)
 {
@@ -61,6 +78,9 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
         return US015_ERR_OCUPADO;
 
     us015_status_t estado = US015_ERR_OCUPADO;
+    /* Evitar ecos de disparos demasiado cercanos, tambien entre lectores
+     * diferentes. Se conserva exclusividad mientras vTaskDelay libera CPU.
+     * Si el intervalo consumiria todo el tiempo, rechaza como OCUPADO. */
     if (dev->disparado) {
         TickType_t usado = xTaskGetTickCount() - dev->ultimo_disparo;
         TickType_t intervalo = pdMS_TO_TICKS(INTERVALO_MINIMO_MS);
@@ -90,6 +110,9 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
         goto cerrar;
     }
 
+    /* El port ya esta armado: ahora la tarea duerme esperando el resultado
+     * de ISR. El aviso se limita a100ms y al remanente, lo que sea menor.
+     * TIM1 puede terminar antes por su desborde absoluto de65,536ms. */
     TickType_t espera = restante(inicio, presupuesto);
     TickType_t limite_eco = pdMS_TO_TICKS(ESPERA_ECO_MS);
     if (espera > limite_eco) espera = limite_eco;
@@ -102,6 +125,8 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
         estado = hubo_subida ? US015_ERR_ECO_INCOMPLETO : US015_ERR_SIN_ECO;
         goto cerrar;
     }
+    /* El port clasifica lo observado por el timer; aqui se traduce al
+     * contrato publico. Ningun error permite usar pulso_us como distancia. */
     if (eco.estado != PORT_ECO_OK) {
         if (eco.estado == PORT_ECO_AUSENTE) estado = US015_ERR_SIN_ECO;
         else if (eco.estado == PORT_ECO_DESBORDE) estado = US015_ERR_RANGO;
@@ -118,6 +143,8 @@ us015_status_t us015_leer(us015_t *dev, us015_medicion_t *resultado,
                                   (uint32_t)xTaskGetTickCount()};
     estado = US015_OK;
 
+/* Cierre antes de liberar: no debe pasar un aviso de esta transaccion al
+ * proximo lector. La region critica cubre limpieza, nunca la espera ECHO. */
 cerrar:
     taskENTER_CRITICAL();
     port_us015_cancelar();
@@ -127,6 +154,9 @@ cerrar:
     return estado;
 }
 
+/* Llamada por el port al terminar captura/desborde. Copia un dato minimo,
+ * no convierte unidades ni espera espacio. El lector se despierta si estaba
+ * bloqueado; portYIELD_FROM_ISR solicita ejecutar la tarea que corresponda. */
 void us015_fin_desde_isr(const port_eco_t *eco)
 {
     BaseType_t despertar = pdFALSE;

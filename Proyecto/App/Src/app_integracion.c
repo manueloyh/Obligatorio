@@ -1,3 +1,8 @@
+/* Integracion de la aplicacion final.
+ * main llama init antes del scheduler; luego cada tarea conserva su bucle.
+ * Flujo: Periodica/Boton -> adquisicion -> eventos -> Control -> LED/TX.
+ * RX agrega comandos a eventos; TX es el unico consumidor serial.
+ * Las colas transportan copias. Los diagnosticos solo se miran en debugger. */
 #include "app_integracion.h"
 #include "app_adquisicion.h"
 #include "app_eventos.h"
@@ -19,6 +24,9 @@
 #define PERIODO_MS 3000U
 
 volatile app_integracion_diag_t app_integracion_diag;
+/* Recursos privados: ningun productor modifica directamente s_control.
+ * La cola de eventos conserva orden de llegada, que puede diferir del ID
+ * asignado antes de leer; app_control resuelve esa diferencia. */
 static QueueHandle_t s_eventos;
 static QueueHandle_t s_led_orden;
 static boton_t *s_boton;
@@ -29,6 +37,9 @@ static app_control_estado_t s_control; /* Unico escritor operativo: Control. */
 static uart_driver_t *s_uart;
 static TaskHandle_t s_uart_rx_handle, s_uart_tx_handle;
 
+/* Solo Control. El formateador puede devolver cero por truncamiento.
+ * uart_enviar copia la trama; espera0 evita frenar Control por TX llena.
+ * Encolar no significa que la PC ya la haya recibido. */
 static void enviar_control(const char *texto, size_t longitud)
 {
     if (longitud == 0U || longitud > UART_TX_MAX ||
@@ -36,6 +47,8 @@ static void enviar_control(const char *texto, size_t longitud)
         app_integracion_diag.fallos_envio_control++;
 }
 
+/* Solo RX, para errores locales de encuadre/parser/publicacion.
+ * Usa la misma cola TX que Control; no transmite directamente por HAL. */
 static void enviar_rx(const char *texto)
 {
     size_t longitud = strlen(texto);
@@ -44,6 +57,8 @@ static void enviar_rx(const char *texto)
         app_integracion_diag.fallos_envio_rx++;
 }
 
+/* Traduce un error del encuadrador a texto. NADA/LISTA no son fallos.
+ * La propia respuesta puede perderse si TX no tiene lugar. */
 static void error_linea(serial_linea_resultado_t resultado)
 {
     if (resultado < SERIAL_INVALIDA) return;
@@ -54,11 +69,18 @@ static void error_linea(serial_linea_resultado_t resultado)
     else enviar_rx("ERR,CHAR\n");
 }
 
+/* Tarea RX, prioridad1/pila384. El driver entrega bytes; esta tarea decide
+ * donde termina una linea y si es un comando. No cambia umbrales ni mide.
+ * Espera byte20ms; una linea parcial vence a200ms observados por la tarea.
+ * Tras dano descarta hasta terminador, para no ejecutar un sufijo corrupto.
+ * Solo comandos completos y sintacticamente validos llegan a Control. */
 static void tarea_uart_rx(void *argument)
 {
     (void)argument;
     serial_linea_t linea = {0};
     for (;;) {
+        /* La activacion es repetible: tambien recupera un rearme fallido.
+         * Si no puede habilitar, cede CPU en lugar de girar sin espera. */
         bool rx_habilitada = uart_activar_rx(s_uart) == UART_OK;
         app_integracion_diag.rx_habilitada = rx_habilitada;
         if (!rx_habilitada) {
@@ -68,12 +90,16 @@ static void tarea_uart_rx(void *argument)
         uart_rx_t byte;
         uart_status_t recibido = uart_recibir(s_uart, &byte, 20U);
         uint32_t ahora = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        /* Se comprueba ANTES de incorporar el byte: un terminador tardio
+         * no debe ejecutar una linea que ya vencio. No es tiempo en cable. */
         error_linea(serial_linea_expirar(&linea, ahora));
         if (recibido == UART_OK) {
             bool ya_descartando = linea.descartar;
             serial_linea_resultado_t r = serial_linea_byte(&linea, byte.byte,
                                                           byte.discontinuidad, ahora);
             if (r == SERIAL_LISTA) {
+                /* El parser valida gramatica. Los rangos de SET_THRESH
+                 * se validan despues en Control. La cola copia el comando. */
                 app_evento_t comando;
                 if (!app_protocolo_parsear(linea.texto, &comando)) {
                     app_integracion_diag.errores_comando++;
@@ -93,6 +119,11 @@ static void tarea_uart_rx(void *argument)
     }
 }
 
+/* Tarea Periodica, prioridad2/pila384. Lee al arrancar y despues segun una
+ * referencia absoluta de3s; no espera3s adicionales al terminar la lectura.
+ * La adquisicion puede bloquear en el driver y luego hasta20ms al publicar.
+ * false cuenta un fallo de publicacion/contrato de App; un error del sensor
+ * que se logro encolar sigue siendo un evento correctamente publicado. */
 static void tarea_periodica(void *argument)
 {
     (void)argument;
@@ -106,6 +137,11 @@ static void tarea_periodica(void *argument)
     }
 }
 
+/* Tarea Boton, prioridad3/pila384. Espera hasta1s por presion estable;
+ * TIMEOUT es normal y vuelve a esperar. Cada pulsacion llama a la misma
+ * adquisicion que Periodica, sin tocar su calendario. No acumula backlog.
+ * Un fallo de API distinto del timeout suspende esta tarea para no insistir
+ * fuera de contrato; no hay recuperacion automatica de esa suspension. */
 static void tarea_boton(void *argument)
 {
     (void)argument;
@@ -124,6 +160,11 @@ static void tarea_boton(void *argument)
     }
 }
 
+/* Tarea Control, prioridad1/pila384. Unico escritor operativo de s_control.
+ * Duerme hasta que llega un evento copiado. Sensor actualiza el cache;
+ * GET_STATUS solo consulta; SET_THRESH valida/aplica y recalcula con el cache.
+ * Publica LED unicamente si cambia su semiperiodo y encola tramas sin esperar.
+ * No retiene el mutex del sensor ni hace parpadeos o TX por sondeo. */
 static void tarea_control(void *argument)
 {
     (void)argument;
@@ -134,6 +175,8 @@ static void tarea_control(void *argument)
             char texto[UART_TX_MAX + 1U];
             if (evento.tipo == APP_EVENTO_SENSOR) {
                 cambio_led = app_control_procesar(&s_control, &evento.datos.sensor);
+                /* Se informa tambien un resultado atrasado; que produzca
+                 * telemetria no significa que haya reemplazado la valida. */
                 enviar_control(texto, app_protocolo_medicion(&evento.datos.sensor,
                                                             texto, sizeof(texto)));
             } else if (evento.tipo == APP_CMD_ESTADO) {
@@ -150,6 +193,8 @@ static void tarea_control(void *argument)
                     enviar_control("ERR,THRESH\n", sizeof("ERR,THRESH\n") - 1U);
                 }
             } else app_integracion_diag.fallos_control++;
+            /* ACK ya confirma el estado de Control. La tarea LED aplicara
+             * la orden cuando ejecute; no se espera confirmacion del pin. */
             if (cambio_led) {
                 if (xQueueOverwrite(s_led_orden, &s_control.led) != pdPASS)
                     app_integracion_diag.fallos_control++;
@@ -161,6 +206,8 @@ static void tarea_control(void *argument)
     }
 }
 
+/* Solo la tarea LED usa esta politica de fallo: contar, intentar apagar y
+ * suspender. Mantiene la gestion de errores separada del calculo temporal. */
 static void aplicar_led(led_status_t resultado)
 {
     if (resultado != LED_OK) {
@@ -170,6 +217,12 @@ static void aplicar_led(led_status_t resultado)
     }
 }
 
+/* Tarea LED, prioridad2/pila256. Es duena de la fase y del uso del driver.
+ * Orden0: apagar y esperar indefinidamente. Otra orden: esperar el tiempo
+ * restante o una actualizacion, lo que ocurra primero. Al vencer, alternar.
+ * Una frecuencia nueva empieza encendida; una equivalente conserva la fase.
+ * El buzon de longitud1 permite recibir la ultima orden sin reproducir un
+ * historial atrasado. El driver LED no implementa demoras ni parpadeo. */
 static void tarea_led(void *argument)
 {
     (void)argument;
@@ -178,6 +231,8 @@ static void tarea_led(void *argument)
     aplicar_led(led_apagar(s_led));
     for (;;) {
         TickType_t semiperiodo = pdMS_TO_TICKS(orden.semiperiodo_ms);
+        /* Resta unsigned: tolera la vuelta del tick para estos intervalos.
+         * Si ya vencio el semiperiodo, espera0 permite alternar sin demorar. */
         TickType_t transcurrido = xTaskGetTickCount() - referencia;
         TickType_t espera = semiperiodo == 0U ? portMAX_DELAY :
             (transcurrido < semiperiodo ? semiperiodo - transcurrido : 0U);
@@ -197,6 +252,11 @@ static void tarea_led(void *argument)
     }
 }
 
+/* Arranque unico antes de osKernelStart. Primero estado/colas/drivers,
+ * luego tareas: al ejecutarse encontraran todos sus recursos preparados.
+ * Prioridad de tarea: numero mayor tiene precedencia entre tareas listas.
+ * Los tamanos son palabras de4bytes, no bytes. Un false vuelve hasta main,
+ * que detiene el arranque; esta funcion no implementa reinicio parcial. */
 bool app_integracion_init(void)
 {
     if (s_eventos != NULL) return false;

@@ -7,7 +7,9 @@
 
 typedef enum { APP_ORIGEN_PERIODICA, APP_ORIGEN_BOTON } app_origen_t;
 
-/* Se copia a q_eventos. medicion solo tiene significado con US015_OK. */
+/* Se copia a q_eventos. medicion solo tiene significado con US015_OK.
+ * fin_tick corresponde a retorno del driver; medicion.tick a fin de la valida.
+ * El orden de solicitud no se deduce de esos ticks ni del orden de recepcion. */
 typedef struct {
     app_origen_t origen;
     us015_status_t resultado;
@@ -19,6 +21,9 @@ typedef struct {
 /* Cero significa apagado; los otros valores son tiempos entre alternancias. */
 typedef struct { uint32_t semiperiodo_ms; } app_orden_led_t;
 
+/* Estado propiedad exclusiva de Control despues del arranque. Los flags
+ * distinguen ausencia de ID0 real; IDs/origenes de valida e intento son
+ * independientes. La copia en app_integracion_diag es solo observacion. */
 typedef struct {
     bool tiene_valida;
     bool tiene_intento;
@@ -36,6 +41,7 @@ typedef struct {
     app_orden_led_t led;
 } app_control_estado_t;
 
+/* Defaults200/600mm, sin medida ni intento y con orden LED apagada. */
 void app_control_iniciar(app_control_estado_t *estado);
 /* Solo Control modifica estado. true indica un cambio de orden para el LED. */
 bool app_control_procesar(app_control_estado_t *estado,

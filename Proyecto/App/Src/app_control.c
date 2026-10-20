@@ -1,5 +1,9 @@
+/* Logica de estado, sin HAL ni esperas. Inicializada antes del scheduler y
+ * ejecutada luego solo por Control; los lectores entregan copias por cola. */
 #include "app_control.h"
 
+/* Sin valida: semiperiodo0 y LED apagado. ultimo_resultado interno STATE no
+ * equivale a un intento real: tiene_intento=false se publica como N. */
 void app_control_iniciar(app_control_estado_t *estado)
 {
     /* Defaults en RAM; Control puede reemplazarlos mediante SET_THRESH. */
@@ -13,6 +17,9 @@ static bool posterior(uint32_t candidato, uint32_t referencia)
     return candidato != referencia && (candidato - referencia) < 0x80000000U;
 }
 
+/* Recalcula la orden, no la salida fisica. Devuelve si cambia el semiperiodo
+ * para evitar reiniciar fase con medidas de la misma banda. 100/250/1000ms
+ * son medias ondas: los ciclos completos son5/2/0,5Hz respectivamente. */
 static bool calcular_led(app_control_estado_t *estado)
 {
     if (!estado->tiene_valida) return false;
@@ -24,6 +31,10 @@ static bool calcular_led(app_control_estado_t *estado)
     return cambio;
 }
 
+/* Registra un resultado recibido. Intento mas nuevo y valida mas nueva
+ * avanzan por separado: un error nuevo puede coexistir con valida anterior.
+ * Los contadores cuentan eventos recibidos, incluso atrasados; no conocen
+ * eventos descartados antes de llegar. true solo significa nueva orden LED. */
 bool app_control_procesar(app_control_estado_t *estado,
                          const app_evento_medicion_t *evento)
 {
@@ -52,6 +63,9 @@ bool app_control_procesar(app_control_estado_t *estado,
     return calcular_led(estado);
 }
 
+/* Aplica ambos umbrales o ninguno. Sintaxis ya validada por RX, semantica
+ * aqui. No mide ni persiste en Flash; recalcula con la ultima valida.
+ * false conserva estado y salida cambio_led; el llamador solo la usa en exito. */
 bool app_control_configurar(app_control_estado_t *estado, uint32_t u1_mm,
                             uint32_t u2_mm, bool *cambio_led)
 {
@@ -62,6 +76,8 @@ bool app_control_configurar(app_control_estado_t *estado, uint32_t u1_mm,
     return true;
 }
 
+/* Usar solo con tiene_valida. A1kHz un tick es1ms; resta modular, no hora
+ * de calendario. La antiguedad tambien vuelve a0 cada2^32ms. */
 uint32_t app_control_antiguedad_ms(const app_control_estado_t *estado,
                                   uint32_t ahora_tick)
 {

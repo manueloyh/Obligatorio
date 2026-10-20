@@ -1,5 +1,20 @@
 # Informe de implementación para el chat de arquitectura
 
+El [cierre final](../cierre-final-desarrollo.md) reúne la evolución y el
+producto. La revisión final agregó comentarios a31fuentes/headers de App,
+drivers y ports;1452checks C y20de init pasaron, además de capas/ports.
+Se verificaron tokens e imagen binaria iguales: no se alteró la lógica.
+
+Confirmación posterior19/10 del usuario: en placa mide, responde al botón y
+periódicamente, responde comandos, se recupera de errores del sensor y detecta
+comandos inválidos. Esto actualiza las menciones de validación funcional
+pendiente de este registro. Primera captura física de memoria recibida:
+usuario informó unos5minutos con botón repetido, Periódica, comandos erróneos
+y GET_STATUS. Las seis pilas conservaron más de la mitad libre según sus
+fotos; heap init/mínimo copiado1000bytes, sin hook RTOS ni descartes/fallos
+mostrados. Ver [tabla y alcance de R1](../pruebas/23-memoria-bajo-carga.md).
+Las cifras de bancos anteriores se conservan como historia; no son esta captura.
+
 Limpieza posterior19/10: se conserva sólo la aplicación final de seis tareas.
 Se retiraron selector, app_prueba_*, comandos temporales y ensayo de sensor ESP.
 serial_linea reemplaza serial_prueba conservando el encuadre63/200ms. Los

@@ -2,9 +2,11 @@
 
 Repositorio: https://github.com/manueloyh/Obligatorio.
 
-Estado vigente19/10: el desarrollo nuevo está en **feature/arquitectura-freertos**.
-El cierre posterior a096c90c incorpora seis tareas, protocolo y documentación
-del HC-SR04 con el driver conservado. Consultar git log y la rama remota para
+Estado vigente19/10: la versión limpia se continúa en
+**docs/arquitectura-funcionamiento-protocolo**. Por pedido del usuario,
+feature/arquitectura-freertos volvió a62094f2, anterior a la limpieza.
+El cierre nuevo incorpora código comentado y evidencia de memoria; consultar
+CONTINUAR.md, git log y la rama remota para
 identificar el commit publicado; leer CONTINUAR.md y git status antes de sincronizar.
 Los ejemplos históricos con main deben adaptarse a la rama que se esté usando;
 no publicar el trabajo nuevo en main por copiar un comando. Conservar las
