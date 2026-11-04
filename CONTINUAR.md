@@ -1,4 +1,33 @@
-# Estado vigente — 19/10/2026, sólo aplicación final
+# Estado integrado y continuidad — 04/11/2026
+
+main y origin/main quedaron en 99f67c9 tras integrar y publicar la rama documental.
+No hay cambios nuevos de firmware en esta actualización del flujo de equipo.
+La rama documental y feature/arquitectura-freertos quedan como antecedentes.
+
+Flujo vigente: SINCRONIZAR.md y reglas comunes en AGENTS.md. Una rama codex/ por
+tarea, revisión de otro integrante y PR a main con squash merge. Contexto propio
+en docs/tareas/<tarea>.md; este resumen se actualiza de forma coordinada.
+Las protecciones de GitHub son una configuración recomendada, no verificada.
+
+Obligatorio 2, según lo informado por el usuario en el chat: Raspberry con
+Raspbian 12 Bookworm ARM de 32 bits, MariaDB 10.11.3 instalado, base obligatorio2,
+usuario embebidos@localhost y tabla adquisiciones creada y probada manualmente.
+Guarda id, recibido_en DATETIME(3) en UTC, id_stm32, origen, resultado y distancia_mm
+(NULL ante error); tiene índice temporal y restricciones. Datos ficticios retirados
+al cerrar la transacción sin commit, confirmado por Empty set. Este estado remoto
+lo aportó el usuario; no es una inspección directa de la Raspberry por Codex.
+
+El script Python preliminar se creó fuera del repo y sólo se verificó su parser
+localmente; no está integrado aquí ni confirmado en Raspberry. Próximo desarrollo:
+incorporar receptor de prueba, esquema SQL y guía en raspberry/, en otra rama de
+tarea. La hora se registra al recibir la línea completa; aún no hay UART/web nuevas.
+El origen W es propuesta futura, no está implementado en el firmware base.
+No se guardan contraseñas ni rutas personales como configuración compartida.
+
+La documentación siguiente conserva el cierre histórico de octubre. Sus pedidos
+ya completados de publicación no son autorizaciones nuevas ni estado actual de rama.
+
+## Cierre histórico — 19/10/2026, sólo aplicación final
 
 Pedido de publicación: commit y push del cierre en la rama actual, incluyendo
 comentarios, LaTeX, evidencia de memoria y ensayo de cola. Excluir preferencias

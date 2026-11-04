@@ -1,65 +1,171 @@
-# Trabajar desde dos computadoras
+# Trabajo en equipo y sincronización
 
+Flujo vigente desde el 04/11/2026 para los tres integrantes.
 Repositorio: https://github.com/manueloyh/Obligatorio.
 
-Estado vigente19/10: la versión limpia se continúa en
-**docs/arquitectura-funcionamiento-protocolo**. Por pedido del usuario,
-feature/arquitectura-freertos volvió a62094f2, anterior a la limpieza.
-El cierre nuevo incorpora código comentado y evidencia de memoria; consultar
-CONTINUAR.md, git log y la rama remota para
-identificar el commit publicado; leer CONTINUAR.md y git status antes de sincronizar.
-Los ejemplos históricos con main deben adaptarse a la rama que se esté usando;
-no publicar el trabajo nuevo en main por copiar un comando. Conservar las
-preferencias personales modificadas fuera del commit de firmware.
+## Ramas y responsabilidades
 
-## Antes de empezar en una PC
+`main` reúne el trabajo integrado. Crear una rama corta por tarea desde
+`main` actualizado, con prefijo `codex/`, por ejemplo
+`codex/raspi-guardar-tramas`. Una rama tiene un responsable; otro integrante
+la revisa. Evitar ramas permanentes por persona y una rama `develop` adicional.
 
-Abrir una terminal en la carpeta del proyecto que usa CubeIDE y ejecutar:
+Acordar antes de editar el objetivo, responsable, archivos previstos y contratos
+compartidos: tramas UART, columnas SQL y solicitudes/respuestas de la API.
+Reparto orientativo, no asignación de personas:
+
+| Área | Ubicación |
+| --- | --- |
+| Firmware STM32 | `Proyecto/`, y `Core/` cuando corresponda |
+| Software Raspberry y SQL | `raspberry/`, ubicación acordada para el nuevo desarrollo |
+| Web | Subcarpeta acordada antes de implementar |
+
+Coordinar un único editor por cambio de `.ioc`, `.cproject` o configuración
+compartida de CubeIDE. Un merge sin conflictos de texto no garantiza que dos
+módulos sean compatibles. Integrar tareas pequeñas y frecuentes.
+
+## Empezar una tarea nueva
+
+En el clon local que abre también CubeIDE:
 
 ```sh
 git status
+git switch main
+git pull --ff-only
+git switch -c codex/nombre-de-tarea
+```
+
+El nombre del ejemplo se reemplaza por uno descriptivo y único. Antes de cambiar
+de rama o sincronizar, revisar los cambios existentes: guardar el trabajo de
+producto en su rama y conservar por separado las preferencias personales.
+No incluirlas en commits para conseguir un árbol limpio. Si impiden cambiar de
+rama, hacer un respaldo o stash selectivo revisado y restaurarlo después,
+verificando su contenido. No usar `reset --hard`, `clean` ni borrar carpetas.
+`pull --ff-only` se detiene ante divergencia: investigar antes de integrar.
+
+## Guardar avances y continuar una tarea existente
+
+Revisar el diff y seleccionar archivos concretos. Estos comandos son un ejemplo
+para una tarea que efectivamente creó ese archivo:
+
+```sh
+git diff
+git add raspberry/guardar_tramas.py
+git diff --cached
+git commit -m "Agregar guardado de tramas en MariaDB"
+git push -u origin codex/nombre-de-tarea
+```
+
+No usar `git add .` sin revisar todo lo incluido. Un commit debe tener un objetivo
+entendible. Subir avances permite continuar desde otra PC, pero no integra a main.
+Para retomar una rama existente, no crearla otra vez:
+
+```sh
+git fetch origin
+git switch codex/nombre-de-tarea
 git pull --ff-only
 ```
 
-Hacer pull con el árbol limpio. Si status muestra cambios, guardarlos con commit y push primero, o pedir ayuda para conservarlos y combinar ambas versiones. Si pull informa divergencia o conflicto, detenerse y pedir ayuda; no usar reset --hard, force push ni borrar carpetas para resolverlo.
+Si no existe localmente, usar `git switch --track origin/codex/nombre-de-tarea`.
+No editar la misma rama desde dos computadoras al mismo tiempo.
 
-Después del pull: refrescar el proyecto con F5 en CubeIDE y compilar Debug. Si cambió .cproject, puede hacer falta cerrar/reabrir el proyecto. No regenerar código para sincronizar.
+## Incorporar cambios de main
 
-## Al terminar o cambiar de PC
-
-Guardar todos los archivos en los editores. Actualizar CONTINUAR.md con cambios, pruebas realmente realizadas, problemas y próximo paso. En la terminal:
+Con el trabajo de la tarea guardado en commits y sin cambios pendientes que puedan
+interferir, ejecutar desde su rama:
 
 ```sh
-git status
-git add <archivos-del-cambio>
-git diff --cached --stat
-git commit -m "Describir el cambio realizado"
-git push origin <rama-actual>
+git fetch origin
+git merge origin/main
 ```
 
-Revisar la lista antes de commit. Si no hay cambios, no hace falta commit. Confirmar que push terminó sin error: commit solo guarda localmente. Los comandos requieren Git instalado y acceso a GitHub en cada PC. Si Git no está en PATH, usar el control de código fuente de VS Code con un Git configurado o pedir a Codex que los ejecute.
+Resolver conflictos entendiendo ambos cambios, coordinar con su autor y verificar
+los contratos afectados. Después revisar el diff, agregar sólo los archivos
+resueltos y completar el commit si Git lo solicita. Si no se puede resolver con
+certeza, conservar el trabajo y consultar al equipo. Repetir los checks pertinentes
+y subir la rama. No reescribir historia de ramas compartidas ni usar force push.
 
-## Primera vez en la otra PC
+## Revisión e integración
 
-Si ya existe el clon original con .git, usarlo y revisar git status antes de pull. No clonar encima ni descartar trabajo local. El trabajo anterior fue publicado parcialmente: comparar los cambios locales con este main, que incorpora el puente ESP8266.
+1. Abrir un pull request de la rama de tarea hacia `main`, incluso como borrador
+   para coordinar dependencias.
+2. Explicar problema, comportamiento resultante, pruebas ejecutadas y limitaciones.
+   Indicar cualquier instalación, configuración o migración SQL necesaria.
+3. Pedir revisión a otro integrante. Exigir una aprobación antes de integrar.
+4. Incorporar `origin/main` si hay conflictos o cambios relevantes y volver a
+   verificar. Usar **Squash and merge** para dejar un commit por tarea terminada.
+5. Confirmar integración; actualizar el main local con `git pull --ff-only`.
+   La siguiente tarea empieza con una rama nueva desde ese main.
 
-Si solo hay una copia ZIP sin .git, pedir a Codex que la vincule preservando los cambios, como se hizo en esta PC. Si es una instalación nueva:
+Tras squash, no reutilizar la rama integrada para trabajo nuevo ni intentar
+sincronizarla con main mediante pull: conserva una historia distinta.
+Si se elimina una rama, comprobar antes que no contiene trabajo pendiente.
+
+Configurar en GitHub una regla para main que exija PR, una aprobación y prohíba
+force push, si las opciones del repositorio lo permiten. Este documento establece
+el acuerdo del equipo; no afirma que esas protecciones ya estén configuradas.
+Los checks automáticos se exigirán cuando exista un workflow adecuado.
+
+## Contexto compartido y uso de Codex
+
+Leer `AGENTS.md`, `CONTINUAR.md`, esta guía y el contexto de la tarea antes de editar.
+Cada tarea mantiene su propio archivo `docs/tareas/nombre-de-tarea.md` con objetivo,
+responsable, rama, decisiones, contratos, verificaciones reales y próximo paso.
+Crear la carpeta al necesitarla. No guardar credenciales en esos archivos.
+
+`CONTINUAR.md` conserva el estado integrado. El responsable de integración actualiza
+su resumen cuando corresponde; evitar que las tres tareas lo reescriban a la vez.
+`AGENTS.md` contiene reglas comunes y se cambia de forma coordinada. Los chats no
+viajan con Git y las rutas locales pueden ser diferentes en cada laptop.
+
+Pedido sugerido a Codex al empezar:
+
+> Leé AGENTS.md, CONTINUAR.md, SINCRONIZAR.md y el contexto de esta tarea.
+> Revisá git status y la rama. Trabajá en la tarea acordada conservando los cambios
+> existentes. Explicá qué archivos vas a tocar y cómo verificarás el cambio.
+
+Las operaciones sobre firmware/hardware requieren pedido explícito. Crear una
+rama y editar archivos no autoriza por sí solo commit, push, merge o despliegue;
+seguir la autorización concreta del usuario en cada sesión. Antes de publicar,
+revisar el diff y excluir archivos personales. No asumir autorización a partir de
+pedidos históricos ya completados.
+
+## Raspberry y base de datos
+
+Coordinar quién prueba o despliega sobre la Raspberry compartida. Registrar rama,
+commit, configuración y prueba ejecutada; nadie debe cambiar archivos o reiniciar
+servicios mientras otro realiza una prueba sin acordarlo. Cada servicio debe tener
+un responsable de ejecución para evitar dos procesos compitiendo por la UART.
+
+Versionar cambios de estructura como scripts SQL numerados y ordenados, indicando
+prerrequisitos, forma de aplicación y efecto sobre datos existentes. Un `git pull`
+no instala dependencias, no ejecuta migraciones ni carga firmware. No modificar
+un script ya aplicado en otras máquinas: agregar otro para el siguiente cambio.
+Separar pruebas ficticias de datos reales y documentar cómo limpiarlas.
+
+No versionar contraseñas, `.env` con secretos, volcados con datos privados,
+Debug/Release/build, binarios, metadata, perfiles y rutas personales. Versionar
+plantillas de configuración sin secretos. Revisar `.gitignore` al agregar nuevos
+archivos: no asumir que un archivo sensible ya está excluido.
+Conservar `.settings/stm32cubeide.project.prefs` fuera de los commits de producto.
+
+## CubeIDE y primera instalación
+
+Clonar el repo sólo si no existe ya un clon. No clonar encima de trabajo local:
 
 ```sh
 git clone https://github.com/manueloyh/Obligatorio.git
 ```
 
-Importar esa carpeta en CubeIDE mediante Existing Projects into Workspace, sin Copy projects into workspace. Abrir la misma carpeta en VS Code/Codex. Cada PC usa su propio workspace de Eclipse.
+Importar la misma carpeta en CubeIDE con Existing Projects into Workspace, sin
+Copy projects into workspace. Cada laptop conserva su workspace y rutas propias.
+Después de incorporar cambios: guardar, F5 y compilar; si se retiraron fuentes,
+Clean Project/Build Project. Si cambió `.cproject`, puede requerir reabrir el proyecto.
+No regenerar `.ioc` ni editar makefiles generados para sincronizar.
+Ver `tools/openocd/README.md` para depuración; conservar 127.0.0.1 según ese perfil.
 
-## Qué viaja y qué queda local
+## Referencias
 
-GitHub conserva fuentes, bibliotecas del proyecto, .ioc, configuración compartida, puente ESP8266 y CONTINUAR.md. Debug/Release, binarios, .metadata, perfiles *.launch y tool_paths.txt no viajan. Cada PC recompila y configura las rutas locales de GDB/OpenOCD. tools/openocd/README.md explica cómo crear el perfil desde la plantilla compartida. No sustituir 127.0.0.1 por localhost. No ejecutar OpenOCD y Wokwi sobre el mismo puerto3333.
-
-El historial del chat no viaja con Git. Para continuar en Codex: «Leé AGENTS.md y el estado vigente de CONTINUAR.md. Confirmá git status y trabajá sobre esta carpeta; no cargues firmware ni controles interfaces sin mi pedido».
-
-## Rutina fácil con Codex
-
-Al empezar: «Traé los últimos cambios de GitHub sin perder mis cambios locales y leé CONTINUAR.md».
-Al terminar: «Guardá el contexto en CONTINUAR.md, revisá los cambios y hacé commit y push para seguir en la otra PC».
-
-No trabajar simultáneamente sobre los mismos archivos desde ambas PCs sin coordinar. Este repositorio solo corresponde a Obligatorio, no a Practica2.
+- https://docs.github.com/en/get-started/using-github/github-flow
+- https://git-scm.com/docs/git-pull
+- https://git-scm.com/docs/git-merge

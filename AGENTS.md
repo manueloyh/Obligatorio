@@ -1,11 +1,34 @@
 # Obligatorio de Sistemas Embebidos
 
-Leer primero CONTINUAR.md y SINCRONIZAR.md. Estado vigente19/10/2026:
-**sólo existe la aplicación final de seis tareas; no hay selector de modos**.
-La instrucción actual del usuario sustituyó la conservación de ensayos.
-El contexto anterior está archivado en
-[docs/historico/instrucciones-antes-limpieza-19-oct.md](docs/historico/instrucciones-antes-limpieza-19-oct.md).
-Es historia, no una orden para restaurar código retirado.
+Leer primero CONTINUAR.md, SINCRONIZAR.md y el contexto de la tarea en
+`docs/tareas/` si existe. Flujo compartido actualizado el 04/11/2026.
+`main` integra la versión final del obligatorio 1 desde el commit 99f67c9.
+El desarrollo del obligatorio 2 continúa sobre esa base con ramas por tarea.
+Los documentos de octubre describen el firmware base; no son órdenes nuevas.
+
+## Reglas comunes para los tres integrantes y Codex
+
+- Antes de editar, revisar `git status`, rama, instrucciones aplicables y cambios
+  existentes. Conservar trabajo ajeno y preferencias locales; no descartarlos.
+- Una rama corta `codex/<tarea>` por objetivo desde main actualizado; un responsable
+  por rama y otro integrante como revisor. No trabajar directamente en main.
+- Seguir [SINCRONIZAR.md](SINCRONIZAR.md): PR hacia main, una aprobación y squash
+  merge. No asumir que las protecciones de GitHub ya están configuradas.
+- Acordar archivos y contratos compartidos antes del trabajo paralelo. Coordinar
+  cambios de `.ioc`, `.cproject`, protocolo UART, SQL y API entre sus consumidores.
+- Commits pequeños, diff revisado y archivos seleccionados explícitamente. No
+  versionar secretos ni preferencias personales. No usar force push/reset --hard
+  ni borrar trabajo para resolver una divergencia; preservar y coordinar.
+- Actualizar la rama de tarea mediante fetch y merge de origin/main, con trabajo
+  guardado y verificaciones pertinentes. No reescribir ramas compartidas.
+- Mantener contexto por tarea en `docs/tareas/<tarea>.md`; CONTINUAR.md resume el
+  estado integrado y se actualiza de forma coordinada, no desde las tres tareas
+  simultáneamente. Documentar pruebas realmente realizadas y límites.
+- Versionar migraciones SQL y pasos de despliegue. Pull no actualiza la base ni
+  instala dependencias. Coordinar uso de Raspberry y registrar el commit probado.
+- Crear rama/editar no implica autorización para commit, push, merge, despliegue
+  o control de hardware. Respetar el pedido del usuario y su autorización vigente;
+  los pedidos históricos ya completados no autorizan nuevas publicaciones.
 
 ## Forma de trabajo
 
@@ -20,8 +43,8 @@ Es historia, no una orden para restaurar código retirado.
 - Fuentes de referencia académica: docs/referencias/consigna.docx y
   arquitectura_freertos_completa.md. Para el código actual mandan
   docs/arquitectura-actual.md, funcionamiento-actual.md y protocolo-uart.md.
-- Entrega académica20/10/2026 hasta21:00; defensa21/10. No resolver por
-  inferencia la contradicción de cantidad de integrantes de la consigna.
+- Las fechas de octubre corresponden al obligatorio 1. Para el obligatorio 2
+  consultar su letra vigente. No resolver por inferencia contradicciones de la consigna.
 
 ## Aplicación actual
 
@@ -133,11 +156,8 @@ El usuario pospuso memoria y confirmó que cola1 funcionó sin problemas
 observados. Pidió restaurar4 por conservadurismo: no reabrir el ensayo ni
 marcarlo pendiente de prueba. No inferir contadores, duración o carga no aportados.
 
-Rama de trabajo docs/arquitectura-funcionamiento-protocolo. La anterior
-feature/arquitectura-freertos volvió a62094f2 por pedido del usuario; la
-rama documental conserva la versión limpia. Base previa publicada6a05a74;
-el usuario pidió publicar el cierre de comentarios/memoria/LaTeX en esta
-rama. Consultar git log y la rama remota para identificar el commit final.
-No asumir autorización de futuras publicaciones por este pedido ya completado.
-No descartar cambios locales por sincronizar. Git guarda versiones, GitHub las
-comparte; el chat no viaja, CONTINUAR.md conserva el estado de trabajo.
+Estado Git al 04/11/2026: main y origin/main integran 99f67c9. Las ramas
+`docs/arquitectura-funcionamiento-protocolo` y `feature/arquitectura-freertos`
+son antecedentes; no moverlas ni reabrir sus pedidos de publicación.
+Para trabajo nuevo usar el flujo de SINCRONIZAR.md y consultar siempre el estado
+real de Git. El chat no se sincroniza; los documentos de contexto sí.

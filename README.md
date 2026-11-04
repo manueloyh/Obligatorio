@@ -14,6 +14,13 @@ Control → orden LED y telemetría. Los comandos recorren ISR UART → RX/parse
 → Control → cola TX → tarea transmisora. Las esperas liberan CPU y las colas
 transportan copias; los diagnósticos se usan sólo para observar.
 
+## Trabajo en equipo
+
+`main` integra la base del obligatorio 1. Para el obligatorio 2, los tres
+integrantes usan ramas cortas por tarea y PR con revisión de otro integrante.
+Ver [flujo de equipo y sincronización](SINCRONIZAR.md),
+[reglas comunes para Codex](AGENTS.md) y [estado integrado](CONTINUAR.md).
+
 ## Estado vigente — 19/10/2026
 
 **q_eventos conserva cuatro lugares**, con espera máxima de publicación de20ms.
@@ -165,6 +172,6 @@ a115200, enlace STM32 a9600. Abrir `puente_uart/puente_uart.ino` siguiendo
 SWD no transporta esta UART. No unir alimentaciones entre placas por asumir
 que es necesario para las señales.
 
-Git guarda versiones; GitHub comparte commits. La rama de esta implementación
-es feature/arquitectura-freertos. Ver [SINCRONIZAR.md](SINCRONIZAR.md) antes
+Git guarda versiones; GitHub comparte commits. La implementación final se integró en main;
+feature/arquitectura-freertos queda como antecedente histórico. Ver [SINCRONIZAR.md](SINCRONIZAR.md) antes
 de cambiar de PC. El chat no se sincroniza: CONTINUAR.md conserva el contexto.
