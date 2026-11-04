@@ -1,6 +1,10 @@
 # Estado integrado y continuidad — 04/11/2026
 
-main y origin/main quedaron en 99f67c9 tras integrar y publicar la rama documental.
+La base de firmware en main es 99f67c9; el flujo de equipo se publicó en 7a8dd2e.
+La tarea raspi-guardar-tramas añade programa manual, SQL inicial y cinco tests
+locales correctos con dobles, sin prueba real nueva en Raspberry. Reparto y contratos
+para trabajo paralelo: docs/obligatorio2-equipo.md y docs/obligatorio2-contratos.md.
+REQ/RSP, BOOT, socket y HTTP son especificaciones pendientes de implementar.
 No hay cambios nuevos de firmware en esta actualización del flujo de equipo.
 La rama documental y feature/arquitectura-freertos quedan como antecedentes.
 
@@ -17,10 +21,9 @@ Guarda id, recibido_en DATETIME(3) en UTC, id_stm32, origen, resultado y distanc
 al cerrar la transacción sin commit, confirmado por Empty set. Este estado remoto
 lo aportó el usuario; no es una inspección directa de la Raspberry por Codex.
 
-El script Python preliminar se creó fuera del repo y sólo se verificó su parser
-localmente; no está integrado aquí ni confirmado en Raspberry. Próximo desarrollo:
-incorporar receptor de prueba, esquema SQL y guía en raspberry/, en otra rama de
-tarea. La hora se registra al recibir la línea completa; aún no hay UART/web nuevas.
+El script Python manual ahora está en raspberry/guardar_tramas.py junto con
+esquema SQL y guía. Cinco tests verifican parser e inserción con dobles. Falta
+confirmar ejecución real del script en Raspberry; luego implementar UART y socket. La hora se registra al recibir la línea completa; aún no hay UART/web nuevas.
 El origen W es propuesta futura, no está implementado en el firmware base.
 No se guardan contraseñas ni rutas personales como configuración compartida.
 

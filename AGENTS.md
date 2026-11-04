@@ -30,6 +30,10 @@ Los documentos de octubre describen el firmware base; no son órdenes nuevas.
   o control de hardware. Respetar el pedido del usuario y su autorización vigente;
   los pedidos históricos ya completados no autorizan nuevas publicaciones.
 
+Para el obligatorio 2 leer también [reparto de tareas](docs/obligatorio2-equipo.md)
+y [contratos v1](docs/obligatorio2-contratos.md). Las extensiones allí definidas
+son objetivos, no firmware ya implementado. Coordinar cambios entre consumidores.
+
 ## Forma de trabajo
 
 - Trabajar en español y explicar quién ejecuta, qué espera y qué entrega cada

@@ -21,6 +21,13 @@ integrantes usan ramas cortas por tarea y PR con revisión de otro integrante.
 Ver [flujo de equipo y sincronización](SINCRONIZAR.md),
 [reglas comunes para Codex](AGENTS.md) y [estado integrado](CONTINUAR.md).
 
+## Obligatorio 2
+
+Ver [reparto de trabajo](docs/obligatorio2-equipo.md),
+[contratos entre módulos](docs/obligatorio2-contratos.md) y
+[primera prueba Python y MariaDB](raspberry/README.md).
+Las interfaces nuevas son una especificación pendiente de implementar.
+
 ## Estado vigente — 19/10/2026
 
 **q_eventos conserva cuatro lugares**, con espera máxima de publicación de20ms.
