@@ -14,4 +14,6 @@ bool app_adquisicion_init(QueueHandle_t eventos);
  * Control ordena por intento; ningun mutex adicional envuelve al sensor. */
 bool app_adquisicion_ejecutar(app_origen_t origen);
 
+/* Lee sin publicar; salida por valor, tambien ante error del sensor. */
+bool app_adquisicion_leer(app_origen_t origen, app_evento_medicion_t *salida);
 #endif

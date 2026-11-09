@@ -9,7 +9,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument('--compiler', type=Path)
 parser.add_argument('--deps', type=Path)
-parser.add_argument('--suite', choices=('control', 'adquisicion', 'tareas', 'protocolo', 'final'), default='control')
+parser.add_argument('--suite', choices=('control', 'adquisicion', 'tareas', 'protocolo', 'final', 'boot_legacy'), default='control')
 args = parser.parse_args()
 if args.deps:
     sys.path.insert(0, str(args.deps.resolve()))
@@ -32,6 +32,7 @@ sources = {
     'protocolo': ['app_control.c', 'app_protocolo.c', 'serial_linea.c'],
     'final': ['app_control.c', 'app_integracion.c', 'app_protocolo.c', 'serial_linea.c', 'app_uart_tx.c'],
 }
+sources['boot_legacy'] = sources['final']
 with tempfile.TemporaryDirectory(prefix='app-test-') as temp:
     temp = Path(temp)
     linker = temp/'test.ld'

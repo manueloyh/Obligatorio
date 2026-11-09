@@ -15,9 +15,10 @@ static void (*tareas[6])(void *);
 static unsigned creadas, colas, paso, ordenes, prender, apagar, toggle;
 static unsigned periodicidad, lecturas_boton;
 static unsigned modo; /* 0 control, 1 LED, 2 boton, 3 periodica */
-static int eventos, led_cola, led_dev, boton_dev, uart_dev;
+static int mailbox, eventos, led_cola, led_dev, boton_dev, uart_dev;
 static TickType_t ahora;
 static bool fallo_led;
+static unsigned web, publicaciones_w, avisos_w;
 static app_orden_led_t buzon[4];
 
 /* Solo banco de pruebas: newlib longjmp puede referenciar estos stubs. */
@@ -28,8 +29,9 @@ QueueHandle_t xQueueCreate(UBaseType_t longitud, UBaseType_t tam)
 {
     ++colas;
     CHECK((colas==1U && longitud==4U && tam==sizeof(app_evento_t)) ||
-          (colas==2U && longitud==1U && tam==sizeof(app_orden_led_t)));
-    return colas==1U ? &eventos : &led_cola;
+          (colas==2U && longitud==1U && tam==sizeof(app_orden_led_t)) ||
+          (colas==3U && longitud==1U && tam==sizeof(app_evento_t)));
+    return colas==1U ? &eventos : (colas==2U ? &led_cola : &mailbox);
 }
 BaseType_t xTaskCreate(void (*fn)(void *), const char *nombre, uint16_t pila,
                       void *arg, UBaseType_t prioridad, void *handle)
@@ -47,7 +49,10 @@ BaseType_t xTaskCreate(void (*fn)(void *), const char *nombre, uint16_t pila,
 bool app_adquisicion_init(QueueHandle_t q) { CHECK(q==&eventos); return true; }
 bool app_adquisicion_ejecutar(app_origen_t origen)
 {
-    if (origen==APP_ORIGEN_PERIODICA) ++periodicidad;
+    if (origen==APP_ORIGEN_PERIODICA) {
+        if ((modo==4U || modo==5U)) CHECK(ahora==(periodicidad==0U ? 0U : (periodicidad==1U ? 3100U : 6000U)));
+        ++periodicidad;
+    }
     else { CHECK(origen==APP_ORIGEN_BOTON); ++lecturas_boton; }
     ahora+=200U;
     return true;
@@ -74,7 +79,7 @@ TickType_t xTaskGetTickCount(void) { return ahora; }
 size_t xPortGetMinimumEverFreeHeapSize(void) { return 1000U; }
 UBaseType_t uxTaskGetStackHighWaterMark(void *t) { CHECK(t==NULL); return 100U; }
 void vTaskSuspend(TaskHandle_t t) { CHECK(t==NULL); longjmp(salida, 2); }
-void vTaskDelay(TickType_t n) { (void)n; CHECK(false); }
+void vTaskDelay(TickType_t n) { CHECK(modo==5U && n<=20U); ahora+=n; }
 void vTaskDelayUntil(TickType_t *referencia, TickType_t periodo)
 {
     CHECK(modo==3U && periodo==3000U);
@@ -99,11 +104,17 @@ BaseType_t xQueueOverwrite(QueueHandle_t q, const void *dato)
     return pdPASS;
 }
 BaseType_t xQueueSend(QueueHandle_t q, const void *dato, TickType_t espera)
-{ (void)q; (void)dato; (void)espera; CHECK(false); return pdFALSE; }
+{
+    CHECK((modo==4U || modo==5U) && q==&mailbox && espera==0);
+    const app_evento_t *e=dato;
+    CHECK(e->request_id==42U && e->datos.sensor.origen==APP_ORIGEN_WEB);
+    ++publicaciones_w; return modo==5U ? pdFALSE : pdTRUE;
+}
 BaseType_t xQueueReceive(QueueHandle_t q, void *dato, TickType_t espera)
 {
+    if (q==&mailbox) { CHECK(espera==0); return pdFALSE; }
     if (modo==0U) {
-        CHECK(q==&eventos && espera==portMAX_DELAY);
+        CHECK(q==&eventos && espera==20U);
         if (paso==4U) longjmp(salida,1);
         const unsigned mm[]={199U, 0U, 150U, 600U};
         app_evento_medicion_t e={.origen=APP_ORIGEN_PERIODICA,
@@ -132,7 +143,7 @@ BaseType_t xQueueReceive(QueueHandle_t q, void *dato, TickType_t espera)
 int test_main(void)
 {
     CHECK(app_integracion_init());
-    CHECK(creadas==6U && colas==2U && app_integracion_diag.inicializada);
+    CHECK(creadas==6U && colas==3U && app_integracion_diag.inicializada);
     CHECK(!app_integracion_init());
     modo=0U;
     if (setjmp(salida)==0) tareas[2](NULL);
@@ -154,5 +165,41 @@ int test_main(void)
     modo=3U; ahora=0U;
     if (setjmp(salida)==0) tareas[0](NULL);
     CHECK(periodicidad==3U && app_integracion_diag.fallos_periodica==0U);
+    modo=4U; ahora=0U; periodicidad=0U;
+    if (setjmp(salida)==0) tareas[0](NULL);
+    CHECK(web==1U && publicaciones_w==1U && periodicidad==3U);
+    modo=5U; ahora=0U; periodicidad=0U; web=0U; publicaciones_w=0U;
+    if (setjmp(salida)==0) tareas[0](NULL);
+    CHECK(web==1U && publicaciones_w==2U && avisos_w==2U && periodicidad==3U);
     return test_failed_line != 0U;
+}
+
+bool app_adquisicion_leer(app_origen_t origen, app_evento_medicion_t *salida_evento)
+{
+    CHECK((modo==4U || modo==5U) && origen==APP_ORIGEN_WEB && ahora==2900U);
+    ++web; ahora+=200U;
+    *salida_evento=(app_evento_medicion_t){.origen=origen,.intento=2U,.resultado=US015_OK};
+    return true;
+}
+BaseType_t xTaskNotify(TaskHandle_t tarea, uint32_t valor, eNotifyAction accion)
+{
+    CHECK(modo==5U && tarea==(TaskHandle_t)tareas[2] && valor==42U && accion==eSetValueWithoutOverwrite);
+    ++avisos_w; return avisos_w==1U ? pdFALSE : pdPASS;
+}
+
+BaseType_t xTaskNotifyWait(uint32_t entrada, uint32_t fin, uint32_t *valor, TickType_t espera)
+{
+    CHECK(entrada==0 && fin==UINT32_MAX); *valor=0;
+    if ((modo==4U || modo==5U) && espera!=0U) {
+        if (web==0U) { CHECK(espera==2800U); ahora=2900U; *valor=42U; return pdTRUE; }
+        ahora+=espera;
+        if (periodicidad==3U) longjmp(salida,1);
+        return pdFALSE;
+    }
+    if (modo!=3U || espera==0U) return pdFALSE;
+    ahora+=espera;
+    CHECK(ahora==periodicidad*3000U);
+    if (periodicidad==1U) ahora+=400U;
+    if (periodicidad==3U) longjmp(salida,1);
+    return pdFALSE;
 }

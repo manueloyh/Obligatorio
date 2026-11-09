@@ -31,7 +31,13 @@ static bool numero(const char **cursor, uint32_t *valor)
 bool app_protocolo_parsear(const char *linea, app_evento_t *comando)
 {
     app_evento_t nuevo = {0};
+    if (strncmp(linea, "REQ,", 4U) == 0) {
+        nuevo.request_id = app_protocolo_request_id(linea);
+        if (nuevo.request_id == 0U) return false;
+        linea = strchr(linea + 4U, ',') + 1;
+    }
     if (strcmp(linea, "GET_STATUS") == 0) nuevo.tipo = APP_CMD_ESTADO;
+    else if (nuevo.request_id != 0U && strcmp(linea, "MEASURE") == 0) nuevo.tipo = APP_CMD_MEDIR;
     else if (strncmp(linea, "SET_THRESH,", 11U) == 0) {
         nuevo.tipo = APP_CMD_UMBRALES;
         const char *p = linea + 11U;
@@ -44,7 +50,7 @@ bool app_protocolo_parsear(const char *linea, app_evento_t *comando)
 }
 
 /* Uso interno con origenes ya validados por adquisicion. */
-static char origen(app_origen_t valor) { return valor == APP_ORIGEN_BOTON ? 'B' : 'P'; }
+static char origen(app_origen_t valor) { return valor == APP_ORIGEN_WEB ? 'W' : (valor == APP_ORIGEN_BOTON ? 'B' : 'P'); }
 
 /* snprintf devuelve cuanto habria escrito, sin NUL. Rechazar truncamiento
  * o excesoUART_TX_MAX evita enviar una trama cortada como si fuera completa. */
@@ -97,4 +103,33 @@ size_t app_protocolo_ack(const app_control_estado_t *s, char *texto, size_t capa
     int n = snprintf(texto, capacidad, "ACK,SET_THRESH,%lu,%lu\n",
         (unsigned long)s->umbral_1_mm, (unsigned long)s->umbral_2_mm);
     return longitud(n, capacidad);
+}
+
+/* El prefijo permite correlacionar incluso un comando de sintaxis invalida.
+ * Un ID incompleto, desbordado o cero no identifica una solicitud fiable. */
+uint32_t app_protocolo_request_id(const char *linea)
+{
+    if (strncmp(linea, "REQ,", 4U) != 0) return 0U;
+    const char *p = linea + 4U;
+    uint32_t id;
+    return numero(&p, &id) && id != 0U && *p == ',' ? id : 0U;
+}
+
+size_t app_protocolo_respuesta(uint32_t id, char *texto, size_t capacidad, size_t n)
+{
+    if (n == 0U || n >= capacidad || n > UART_TX_MAX) return 0U;
+    if (id == 0U) return n;
+    char prefijo[16]; /* RSP, + uint32 decimal + coma + NUL. */
+    int p = snprintf(prefijo, sizeof(prefijo), "RSP,%lu,", (unsigned long)id);
+    if (p <= 0 || (size_t)p >= sizeof(prefijo) ||
+        n + (size_t)p >= capacidad || n + (size_t)p > UART_TX_MAX) return 0U;
+    memmove(texto + p, texto, n + 1U);
+    memcpy(texto, prefijo, (size_t)p);
+    return n + (size_t)p;
+}
+
+size_t app_protocolo_error(uint32_t id, const char *codigo, char *texto, size_t capacidad)
+{
+    size_t n = longitud(snprintf(texto, capacidad, "ERR,%s\n", codigo), capacidad);
+    return app_protocolo_respuesta(id, texto, capacidad, n);
 }

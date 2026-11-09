@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "us015.h"
 
-typedef enum { APP_ORIGEN_PERIODICA, APP_ORIGEN_BOTON } app_origen_t;
+typedef enum { APP_ORIGEN_PERIODICA, APP_ORIGEN_BOTON, APP_ORIGEN_WEB } app_origen_t;
 
 /* Se copia a q_eventos. medicion solo tiene significado con US015_OK.
  * fin_tick corresponde a retorno del driver; medicion.tick a fin de la valida.
