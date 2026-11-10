@@ -1,5 +1,9 @@
 # Guardado de tramas en MariaDB
 
+Trabajo local del gestor, 09/11/2026: [protocolo UART y pruebas](servicio/README.md).
+Ese módulo prepara REQ/RSP/BOOT sin conectar hardware. El programa manual de esta
+guía continúa sin cambios, admite sólo el protocolo base P/B y no es el gestor.
+
 Primera etapa del obligatorio 2: ingresar una trama por teclado, validar sus
 campos y guardarla en la tabla adquisiciones. Todavía no abre UART, no atiende
 comandos ni sirve una web. No ejecutar como receptor definitivo de producción.

@@ -1,0 +1,2 @@
+# Solo necesario en modo UART real. La demo y las pruebas usan Python estandar.
+pyserial>=3.5,<4

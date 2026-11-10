@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {inputToUTC,montevideoInput,thresholdsValid,originName,rangeName} from '../web/model.mjs';
+assert.equal(inputToUTC('2026-11-05T15:00:09'),'2026-11-05T18:00:09Z');
+assert.equal(montevideoInput(new Date('2026-11-05T18:00:09Z')),'2026-11-05T15:00:09');
+assert.equal(inputToUTC('2026-11-05T23:59:59'),'2026-11-06T02:59:59Z');
+assert.throws(()=>inputToUTC('2026-02-30T12:00:00'));
+assert.equal(thresholdsValid(200,600),true);
+assert.equal(thresholdsValid(600,200),false);
+assert.equal(thresholdsValid(200.5,600),false);
+assert.equal(originName('W'),'Web');
+assert.equal(rangeName(300,{u1_mm:200,u2_mm:600}),'Banda intermedia');
+console.log('9 comprobaciones del modelo web correctas.');

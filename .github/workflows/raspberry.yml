@@ -1,0 +1,44 @@
+name: Pruebas Raspberry y web
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    # Conserva cobertura 3.9: no hay binario para Ubuntu 26.04 en setup-python.
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Protocolo del gestor y guardado manual
+        run: python -m unittest discover -s tests/raspberry -v
+      - name: Panel web
+        working-directory: raspberry/web
+        run: python -m unittest discover -s tests -v
+      - name: Sintaxis Python
+        run: python -m py_compile raspberry/servicio/gestor.py raspberry/recibir_uart.py raspberry/servicio/protocolo.py raspberry/guardar_tramas.py raspberry/web/server.py raspberry/web/web_gateway.py raspberry/web/web_demo.py
+  javascript:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: raspberry/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check static/app.js
+      - run: node --check web/app.js
+      - run: node tests/test_web_model.mjs

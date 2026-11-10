@@ -1,3 +1,37 @@
+# Integración local web y gestor
+
+Rama codex/raspi-socket-gestor. La web consume el socket JSON v1 del gestor:
+historial paginado, CSV y estado desconectado. Ver raspberry/web/README.md y
+raspberry/servicio/README.md para arrancar ambos procesos. Aún faltan la prueba
+en Raspberry con MariaDB real y la integración de comandos UART y configuración.
+La rama web incluye el firmware extendido; integrar sus fuentes no carga la placa.
+
+## Antecedentes
+
+# Repositorio único y web — 10/11/2026
+
+El usuario indicó trabajar sólo en manueloyh/Obligatorio. Rama actual de
+consolidación: codex/raspi-web-gestor. La web de obligatorio-2@548f31c se importó
+a raspberry/web con sus pruebas y referencias; ese repositorio previo queda
+como antecedente, sin nuevos cambios. Ver docs/tareas/web-obl2.md.
+El protocolo del gestor se guardó en un commit separado, sin perder el trabajo.
+Para ver la demo local: raspberry/web/ver_demo.bat (http://127.0.0.1:8080).
+La web no accede directamente a UART ni DB. El gestor real y las extensiones
+del firmware siguen pendientes; no se cargó firmware ni se operó hardware.
+Verificación local en el checkout unificado: 19 tests Raspberry, 16 tests web,
+9 comprobaciones JS y sintaxis correctos. CI está en .github/workflows/raspberry.yml.
+Consultar git log/origin para publicación; el contenido no implica merge a main.
+
+# Primera etapa del gestor — 09/11/2026
+
+Rama `codex/raspi-protocolo-gestor`, desde main 9bb06b0. Primera etapa del gestor:
+raspberry/servicio/protocolo.py interpreta tramas base/extendidas, construye REQ
+y encuadra bytes sin abrir puertos. Ver docs/tareas/raspi-protocolo-gestor.md y
+raspberry/servicio/README.md. No es un servicio ejecutable ni está integrado en main.
+19 tests Python de Raspberry y sintaxis correctos; sin pruebas físicas nuevas.
+Pendientes receptor UART, DB/configuración, coordinación/restauración y socket.
+No se cambió firmware ni se desplegó. Trabajo conservado en la rama de consolidación.
+
 # Estado integrado y continuidad — 04/11/2026
 
 La base de firmware en main es 99f67c9; el flujo de equipo se publicó en 7a8dd2e.

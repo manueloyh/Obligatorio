@@ -1,0 +1,28 @@
+{
+  "scope": "app",
+  "mode": "redesign",
+  "target": "web/",
+  "source": "static/index.html and static/app.js",
+  "requirements": "docs/referencias/consigna-obligatorio-2.docx",
+  "contract": "manueloyh/Obligatorio@9bb06b0/docs/obligatorio2-contratos.md",
+  "audience": "Equipo y administrador del laboratorio",
+  "tone": "Sobrio, técnico, sin marketing",
+  "preserved": [
+    "Estado, historial, configuración",
+    "Última válida separada del último intento",
+    "Pruebas y código del prototipo conservados",
+    "Bases y credenciales reales sin cambios"
+  ],
+  "introduced": [
+    "Medir ahora por API v1",
+    "Gestor por socket Unix",
+    "Estado deseado/aplicado",
+    "Paginación y CSV por streaming",
+    "Horario de Uruguay con precisión de segundos"
+  ],
+  "absent": [
+    "UART real del gestor",
+    "Firmware extendido",
+    "Validación física de apagón"
+  ]
+}
