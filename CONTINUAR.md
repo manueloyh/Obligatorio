@@ -1,3 +1,13 @@
+# Trabajo local en curso — 09/11/2026
+
+Rama `codex/raspi-protocolo-gestor`, desde main 9bb06b0. Primera etapa del gestor:
+raspberry/servicio/protocolo.py interpreta tramas base/extendidas, construye REQ
+y encuadra bytes sin abrir puertos. Ver docs/tareas/raspi-protocolo-gestor.md y
+raspberry/servicio/README.md. No es un servicio ejecutable ni está integrado en main.
+19 tests Python de Raspberry y sintaxis correctos; sin pruebas físicas nuevas.
+Pendientes receptor UART, DB/configuración, coordinación/restauración y socket.
+No se cambió firmware ni se desplegó. Trabajo local sin commit/push nuevo.
+
 # Estado integrado y continuidad — 04/11/2026
 
 La base de firmware en main es 99f67c9; el flujo de equipo se publicó en 7a8dd2e.
