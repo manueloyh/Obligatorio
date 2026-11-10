@@ -119,3 +119,80 @@ Referencia del conector: https://pymysql.readthedocs.io/en/latest/user/examples.
 
 Contratos futuros de integración: [interfaces v1](../docs/obligatorio2-contratos.md).
 Reparto del equipo: [responsabilidades](../docs/obligatorio2-equipo.md).
+
+
+## Recepción UART directa en Raspberry Pi 2
+
+Nueva etapa: recibir_uart.py lee el protocolo P/B actual, no envía comandos.
+El script manual guardar_tramas.py se conserva como dependencia y prueba aislada.
+Un hilo lee UART y otro guarda con su conexión MariaDB, unidos por cola de 256.
+No ejecutar otro lector sobre el mismo puerto. Todavía no es el gestor completo
+REQ/RSP/socket definido en los contratos futuros.
+
+Con ambas placas apagadas y ESP retirado: PA2 TX -> GPIO15 RX (pin físico 10),
+PA3 RX <- GPIO14 TX (pin físico 8), GND común (pin físico 6). Señales 3,3V;
+conservar alimentaciones existentes, no unir pines de alimentación.
+En sudo raspi-config, Interface Options / Serial Port: login shell NO,
+hardware serial SÍ. Reiniciar si lo solicita y reconectar SSH.
+
+En PuTTY, desde Linux:
+
+```sh
+sudo apt install python3-serial python3-pymysql
+ls -l /dev/serial0
+id
+cat /proc/cmdline
+systemctl is-active serial-getty@ttyAMA0.service
+```
+
+No debe haber console=serial0,... ni console=ttyAMA0,... en cmdline; getty debe
+estar inactive o no existir. Una consola tty1 es diferente y se puede conservar.
+pi debe pertenecer a dialout; ya lo informó el usuario. Si getty está activo,
+revisar raspi-config antes de iniciar el receptor. No editar boot a ciegas.
+
+Desde PowerShell de laptop, en la raíz del repo:
+
+```powershell
+scp ./raspberry/guardar_tramas.py ./raspberry/recibir_uart.py pi@172.20.16.33:~/obligatorio2/
+```
+
+En PuTTY:
+
+```sh
+python3 ~/obligatorio2/recibir_uart.py
+```
+
+Pide contraseña de embebidos. Usa /dev/serial0, 9600/8N1 y acceso exclusivo
+cooperativo POSIX. Se puede indicar otro dispositivo con --puerto, sin cambiar
+la velocidad. No usar los 115200 del USB del ESP anterior.
+Al abrir descarta hasta el primer LF para evitar aceptar media trama: se puede
+omitir la primera medición. Después debería guardar una adquisición periódica
+cada unos 3s y adquisiciones B al pulsar el botón físico, con resultado o error.
+No tomar la cadencia como una garantía bajo toda carga. Timestamp UTC es de lectura
+del LF por Python; bytes demorados en buffers del SO pueden introducir demora.
+
+Ctrl+C cierra RX y espera el guardado de la cola, si DB funciona. No desconectar
+alimentación para parar una prueba. Desde otra sesión o al terminar, consultar:
+
+```sh
+mariadb -u embebidos -p obligatorio2
+```
+
+```sql
+SELECT * FROM adquisiciones ORDER BY id DESC LIMIT 20;
+```
+
+Comprobar mm válidos, NULL con error y origen P/B. Si ya había filas, verificar
+que los IDs nuevos avanzan y tienen fechas actuales. No borrar datos reales.
+
+Límites: pausa parcial >=1s, bytes no imprimibles o longitud >95 descartan hasta LF.
+STATUS/ACK/BOOT y nuevas RSP no se guardan en esta etapa y se informan como líneas
+no guardadas. Sin checksum no se detecta corrupción que siga siendo sintácticamente
+válida. Un silencio de 10s avisa falta de bytes, sin diagnosticar su causa física.
+Un cable desconectado puede dejar el descriptor abierto sin producir excepción.
+Cola llena pierde registros con aviso; error SQL detiene sin reintento automático,
+y commit fallido puede ser incierto. Un apagón pierde cola RAM. No hay spool,
+reconexión ni garantía de entrega: son etapas pendientes del servicio definitivo.
+No confundir acceso exclusivo de pyserial con haber desactivado la consola Linux.
+
+Referencia: https://pyserial.readthedocs.io/en/stable/pyserial_api.html
