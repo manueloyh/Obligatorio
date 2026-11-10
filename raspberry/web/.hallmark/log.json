@@ -1,0 +1,18 @@
+[
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "theme": "terrazzo",
+    "shape": "app screen",
+    "nav": "three tabs",
+    "signature": "Valid measurement next to last attempt",
+    "prompt": "Panel local técnico para Raspberry, sobrio y sin promesas de integración ficticias",
+    "verification": {
+      "static": "0 FAIL, 0 REFLEX, 0 WARN",
+      "render": "not run: dependency unavailable",
+      "review": "in-thread, browser preview",
+      "software": "16 unittest and 9 JS checks"
+    }
+  }
+]

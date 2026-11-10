@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Panel local para consultar mediciones, errores, historial y configuración de la STM32 desde la Raspberry Pi.">
+  <title>Nodo | Panel de medición</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Ir al contenido</a>
+  <header class="topbar"><div class="container topbar-content">
+    <a class="brand" href="/" aria-label="Nodo, inicio">Nodo<span>Panel de medición</span></a>
+    <span class="system-name">STM32 / Raspberry Pi</span>
+  </div></header>
+  <div class="container">
+    <div class="environment" id="environment" role="status">Consultando el servidor…</div>
+    <p id="clock-message" class="section-note" hidden></p>
+    <nav class="tabs" aria-label="Secciones del panel">
+      <button type="button" data-tab="overview" aria-current="page">Estado</button>
+      <button type="button" data-tab="history">Historial</button>
+      <button type="button" data-tab="config">Configuración</button>
+    </nav>
+    <noscript><p class="notice error">Activá JavaScript para consultar el sistema. No se muestran lecturas ni se envían órdenes sin JavaScript.</p></noscript>
+    <main id="main">
+      <div id="global-message" class="notice error" role="alert" hidden></div>
+      <section id="page-overview" class="page" aria-labelledby="overview-title">
+        <div class="page-heading"><div><h1 id="overview-title">Estado del sistema</h1><p id="observed">Todavía no se consultó la placa.</p></div>
+          <div class="actions"><button type="button" class="button" id="refresh">Consultar estado</button><button type="button" class="button primary" id="measure">Medir ahora</button></div>
+        </div>
+        <div class="health" aria-label="Disponibilidad">
+          <div><span>Conexión con STM32</span><strong id="connection">Sin consultar</strong></div>
+          <div><span>Almacenamiento</span><strong id="storage">Sin consultar</strong></div>
+          <div><span>Configuración</span><strong id="configuration-health">Sin consultar</strong></div>
+        </div>
+        <div class="measurement-grid">
+          <article class="reading" aria-labelledby="reading-title"><h2 id="reading-title">Última medida válida</h2>
+            <p class="distance"><span id="distance">Sin datos</span><span class="unit" id="distance-unit" hidden>mm</span></p>
+            <div class="reading-meta"><span id="range">Sin banda calculada</span><span id="age">Sin antigüedad disponible</span></div>
+            <p class="quiet" id="valid-origin">No se recibió una medida válida.</p>
+          </article>
+          <article class="attempt"><h2>Último intento</h2><p class="attempt-result" id="sensor-result">Sin datos</p>
+            <p id="attempt">No se recibió un intento.</p>
+            <dl class="facts"><div><dt>Frecuencia ordenada al LED</dt><dd id="frequency">Sin datos</dd></div><div><dt>Umbrales aplicados</dt><dd id="threshold-summary">Sin confirmar</dd></div></dl>
+            <p class="quiet">Un error conserva la última medida válida. La frecuencia es una orden lógica, no una lectura del pin.</p>
+          </article>
+        </div>
+        <div id="measure-result" class="notice" role="status" hidden></div>
+        <p class="section-note">Consultar estado lee la información disponible. Medir ahora solicita una adquisición nueva. No hay refresco automático.</p>
+        <section class="recent" aria-labelledby="recent-title"><div class="section-heading"><h2 id="recent-title">Registros consultados</h2><button type="button" class="text-button" data-tab="history">Abrir historial</button></div>
+          <p class="quiet">Intervalo de dos minutos, con hora de recepción en Uruguay. Los errores no se convierten en cero.</p>
+          <div class="table-wrap" tabindex="0" aria-label="Registros consultados, desplazamiento horizontal"><table><thead><tr><th scope="col">Recepción</th><th scope="col">ID STM32</th><th scope="col">Distancia</th><th scope="col">Origen</th><th scope="col">Resultado</th></tr></thead><tbody id="recent-rows"><tr><td colspan="5">Consultando registros…</td></tr></tbody></table></div>
+          <p id="recent-message" class="quiet" role="status"></p>
+        </section>
+      </section>
+      <section id="page-history" class="page" aria-labelledby="history-title">
+        <div class="page-heading"><div><h1 id="history-title">Historial de mediciones</h1><p>Consultá un intervalo o descargalo completo en CSV.</p></div></div>
+        <form id="history-form" class="filters">
+          <label for="since">Desde<input type="datetime-local" step="1" id="since" name="desde" autocomplete="off" required></label>
+          <label for="until">Hasta<input type="datetime-local" step="1" id="until" name="hasta" autocomplete="off" required></label>
+          <button type="submit" class="button primary" id="search">Buscar registros</button><button type="button" class="button" id="export">Descargar CSV</button>
+        </form>
+        <p class="section-note">Zona horaria: America/Montevideo (Uruguay). Se incluye el segundo final completo. CSV con fechas UTC.</p>
+        <p id="history-summary" class="result-summary" role="status">Indicá un intervalo para consultar.</p>
+        <div class="table-wrap" tabindex="0" aria-label="Historial, desplazamiento horizontal"><table><thead><tr><th scope="col">Recepción en Uruguay</th><th scope="col">ID STM32</th><th scope="col">Distancia</th><th scope="col">Origen</th><th scope="col">Resultado</th></tr></thead><tbody id="history-rows"><tr><td colspan="5">Todavía no se consultó el historial.</td></tr></tbody></table></div>
+        <div class="pagination"><button type="button" class="button" id="previous" disabled>Anterior</button><span id="page-number">Página 1</span><button type="button" class="button" id="next" disabled>Siguiente</button></div>
+        <p class="section-note">Hasta 100 registros por página. La descarga se transmite por partes, sin cargar todo el historial en la interfaz.</p>
+      </section>
+      <section id="page-config" class="page" aria-labelledby="config-title">
+        <div class="page-heading"><div><h1 id="config-title">Configuración de umbrales</h1><p>Guardá ambos umbrales y comprobá si la STM32 los aplicó.</p></div><button type="button" class="button" id="refresh-config">Consultar configuración</button></div>
+        <div class="config-state"><div><h2>Guardados en Raspberry</h2><p id="desired">Sin consultar</p></div><div><h2>Aplicados en STM32</h2><p id="applied">Sin confirmar</p></div><div><h2>Sincronización</h2><p id="sync">Sin consultar</p></div></div>
+        <form id="config-form" class="config-form">
+          <div class="config-inputs"><label for="u1">Primer umbral, U1 (mm)<input type="number" id="u1" name="u1_mm" inputmode="numeric" autocomplete="off" min="20" max="3999" step="1" required></label>
+          <label for="u2">Segundo umbral, U2 (mm)<input type="number" id="u2" name="u2_mm" inputmode="numeric" autocomplete="off" min="21" max="4000" step="1" required></label></div>
+          <p class="section-note">Valores enteros: 20 ≤ U1 &lt; U2 ≤ 4000 mm. El período de adquisición sigue en 3 segundos.</p>
+          <table class="bands"><thead><tr><th scope="col">Banda</th><th scope="col">Distancia</th><th scope="col">Frecuencia del LED</th></tr></thead><tbody><tr><th scope="row">Cercana</th><td id="near-label">Ingresá U1</td><td>5 Hz</td></tr><tr><th scope="row">Intermedia</th><td id="mid-label">Ingresá U1 y U2</td><td>2 Hz</td></tr><tr><th scope="row">Lejana</th><td id="far-label">Ingresá U2</td><td>0,5 Hz</td></tr></tbody></table>
+          <p id="config-state" class="form-message" role="status">Todavía no se enviaron cambios.</p><button type="submit" class="button primary" id="apply">Guardar y aplicar</button>
+        </form>
+        <details class="details"><summary>Qué confirma cada estado</summary><p>Guardado confirma persistencia en Raspberry. Aplicado requiere la confirmación y consulta de la STM32. Si queda pendiente, los valores guardados deben restaurarse al reconectar.</p><p>La web no puede garantizar esa restauración por sí sola: depende del gestor y del firmware extendido. La demo sólo permite probar ese recorrido con datos simulados.</p></details>
+      </section>
+      <details id="demo-tools" class="details demo-tools" hidden><summary>Casos de prueba de la demostración</summary><form id="scenario-form"><label for="scenario">Situación simulada<select id="scenario" name="scenario"><option value="normal">Funcionamiento normal</option><option value="sensor">Sensor sin eco</option><option value="offline">STM32 desconectada</option><option value="pending">Configuración pendiente</option><option value="database">Almacenamiento no disponible</option></select></label><button type="submit" class="button">Cargar caso</button></form><p>Estos controles no se ofrecen en modo gestor ni modifican dispositivos.</p></details>
+    </main>
+    <footer><span>Nodo / Sistemas embebidos</span><span id="mode-label">Modo sin consultar</span></footer>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

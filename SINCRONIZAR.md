@@ -3,6 +3,10 @@
 Flujo vigente desde el 04/11/2026 para los tres integrantes.
 Repositorio: https://github.com/manueloyh/Obligatorio.
 
+Desde el 10/11/2026 se usa este único repositorio para firmware, gestor y web.
+La web está en raspberry/web; no hacer nuevos cambios en obligatorio-2 ni
+mantener dos copias activas. Ver docs/tareas/web-obl2.md para el traslado.
+
 ## Ramas y responsabilidades
 
 `main` reúne el trabajo integrado. Crear una rama corta por tarea desde
@@ -18,7 +22,7 @@ Reparto orientativo, no asignación de personas:
 | --- | --- |
 | Firmware STM32 | `Proyecto/`, y `Core/` cuando corresponda |
 | Software Raspberry y SQL | `raspberry/`, ubicación acordada para el nuevo desarrollo |
-| Web | Subcarpeta acordada antes de implementar |
+| Web | `raspberry/web/` |
 
 Coordinar un único editor por cambio de `.ioc`, `.cproject` o configuración
 compartida de CubeIDE. Un merge sin conflictos de texto no garantiza que dos

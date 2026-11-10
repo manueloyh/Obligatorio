@@ -1,5 +1,10 @@
 # Protocolo del gestor Raspberry
 
+Actualización 10/11/2026: trabajo guardado en 3fbf9b6 y continuado dentro de
+codex/raspi-web-gestor para la consolidación pedida por el usuario. El único
+repositorio activo es manueloyh/Obligatorio; la web está en raspberry/web.
+El texto del 09/11 siguiente documenta el estado previo a esa consolidación.
+
 09/11/2026. Rama `codex/raspi-protocolo-gestor`, base `main` 9bb06b0.
 Responsable: usuario de este chat, asistido por Codex. Revisor pendiente de asignar.
 

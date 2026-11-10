@@ -23,10 +23,16 @@ Ver [flujo de equipo y sincronización](SINCRONIZAR.md),
 
 ## Obligatorio 2
 
+Todo el trabajo se mantiene en **manueloyh/Obligatorio**. El panel está en
+[raspberry/web](raspberry/web/README.md); el repositorio obligatorio-2 es un
+antecedente y no se usa para nuevos cambios. Ver [contexto de consolidación](docs/tareas/web-obl2.md).
+Para ver la demo en Windows, abrir `raspberry/web/ver_demo.bat`.
+
 Ver [reparto de trabajo](docs/obligatorio2-equipo.md),
 [contratos entre módulos](docs/obligatorio2-contratos.md) y
 [primera prueba Python y MariaDB](raspberry/README.md).
-Las interfaces nuevas son una especificación pendiente de implementar.
+El protocolo puro del gestor y la web con demo están implementados en sus ramas;
+el servicio real, las extensiones del firmware y la integración siguen pendientes.
 
 ## Estado vigente — 19/10/2026
 
