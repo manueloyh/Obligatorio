@@ -11,6 +11,9 @@ aislado resultó idéntico al anterior a los comentarios.
 
 ## Registro actual
 
+- [25 — Diagnóstico UART Raspberry Pi–STM32](25-uart-raspberry.md).
+  Pruebas a 9600, capturas del opto, error de trama confirmado y verificaciones pendientes en placa.
+
 - [24 — Ensayo de cola de eventos de longitud1](24-eventos-cola-uno.md):
   sin problemas observados por el usuario; restaura4 por conservadurismo, espera20ms.
 - [23 — Validación funcional y memoria bajo carga](23-memoria-bajo-carga.md):
