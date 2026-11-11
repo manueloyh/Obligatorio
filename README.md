@@ -170,7 +170,7 @@ bancos restantes y sus límites.
 | HC-SR04 ECHO, driver us015 | PA10 / TIM1_CH3, captura |
 | LED externo activo alto | PB12 →330Ω→ánodo; cátodo a GND |
 | Pulsador activo bajo | PB13 a GND, pull-up interno |
-| USART2 | PA2 TX, PA3 RX,9600/8N1 |
+| USART2 | PA2 TX, PA3 RX, 4800/8N1 para el [enlace aislado](docs/pruebas/25-uart-optica-4800.md) |
 | ST-Link SWD | PA13 SWDIO, PA14 SWCLK y GND |
 
 ECHO→slider→10kΩ→PA10; PA10→18kΩ→GND. Slider abierto simula ausencia de eco.
@@ -180,7 +180,8 @@ no se aportó una medición nueva de alimentación. HC-SR04 requiere5V según la
 ficha de referencia; el pin5V de STM32 no genera5V al alimentarla a3,3V.
 
 Puente NodeMCU: **D5/GPIO14 RX←PA2**, **D6/GPIO12 TX→PA3**, GND común. PC/USB
-a115200, enlace STM32 a9600. Abrir `puente_uart/puente_uart.ino` siguiendo
+a 115200, enlace STM32 histórico a 9600. Ese sketch no coincide con el
+firmware a 4800 sin ajustar su velocidad. Abrir `puente_uart/puente_uart.ino` siguiendo
 [la guía ESP](tools/esp8266/README.md). ST-Link/V2 estándar no tiene VCP;
 SWD no transporta esta UART. No unir alimentaciones entre placas por asumir
 que es necesario para las señales.

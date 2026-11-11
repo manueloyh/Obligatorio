@@ -125,7 +125,7 @@ Contratos futuros de integración: [interfaces v1](../docs/obligatorio2-contrato
 Reparto del equipo: [responsabilidades](../docs/obligatorio2-equipo.md).
 
 
-## Recepción UART directa en Raspberry Pi 2
+## Recepción UART en Raspberry Pi
 
 Nueva etapa: recibir_uart.py lee el protocolo P/B actual, no envía comandos.
 El script manual guardar_tramas.py se conserva como dependencia y prueba aislada.
@@ -133,9 +133,9 @@ Un hilo lee UART y otro guarda con su conexión MariaDB, unidos por cola de 256.
 No ejecutar otro lector sobre el mismo puerto. Todavía no es el gestor completo
 REQ/RSP/socket definido en los contratos futuros.
 
-Con ambas placas apagadas y ESP retirado: PA2 TX -> GPIO15 RX (pin físico 10),
-PA3 RX <- GPIO14 TX (pin físico 8), GND común (pin físico 6). Señales 3,3V;
-conservar alimentaciones existentes, no unir pines de alimentación.
+Montaje actual aislado por 4N25: PA2 TX hacia GPIO15 RX (pin físico 10) y
+GPIO14 TX (pin físico 8) hacia PA3 RX, cada sentido a través de su opto. No
+unir tierras entre las placas. Ver [ensayo a 4800](../docs/pruebas/25-uart-optica-4800.md).
 En sudo raspi-config, Interface Options / Serial Port: login shell NO,
 hardware serial SÍ. Reiniciar si lo solicita y reconectar SSH.
 
@@ -166,7 +166,7 @@ En PuTTY:
 python3 ~/obligatorio2/recibir_uart.py
 ```
 
-Pide contraseña de embebidos. Usa /dev/serial0, 9600/8N1 y acceso exclusivo
+Pide contraseña de embebidos. Usa /dev/serial0, 4800/8N1 y acceso exclusivo
 cooperativo POSIX. Se puede indicar otro dispositivo con --puerto, sin cambiar
 la velocidad. No usar los 115200 del USB del ESP anterior.
 Al abrir descarta hasta el primer LF para evitar aceptar media trama: se puede

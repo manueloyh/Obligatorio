@@ -10,13 +10,13 @@ extern UART_HandleTypeDef huart2;
  * por eso no es una variable local de activar_rx. Cada fin copia su byte. */
 static uint8_t s_byte;
 
-/* Comprobar el contrato generado (9600/8N1, full-duplex, sin DMA) en vez de
+/* Comprobar el contrato generado (4800/8N1, full-duplex, sin DMA) en vez de
  * reconfigurarlo silenciosamente. IRQ inicialmente deshabilitada: RX se arma
  * desde tarea despues del scheduler. Prioridad5 es apta para FromISR. */
 bool port_uart_init(void)
 {
     if (huart2.Instance != USART2 || huart2.gState != HAL_UART_STATE_READY ||
-        huart2.RxState != HAL_UART_STATE_READY || huart2.Init.BaudRate != 9600U ||
+        huart2.RxState != HAL_UART_STATE_READY || huart2.Init.BaudRate != 4800U ||
         huart2.Init.WordLength != UART_WORDLENGTH_8B ||
         huart2.Init.StopBits != UART_STOPBITS_1 || huart2.Init.Parity != UART_PARITY_NONE ||
         huart2.Init.Mode != UART_MODE_TX_RX || huart2.Init.HwFlowCtl != UART_HWCONTROL_NONE ||

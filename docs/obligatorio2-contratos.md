@@ -29,7 +29,9 @@ gestor informa; no deduce conectividad de la existencia de una fila antigua.
 
 ## UART extendida
 
-Conservar 9600/8N1, ASCII y LF. Mantener tramas espontáneas actuales P/B y comandos
+Usar 4800/8N1 en el enlace aislado actual, con ASCII y LF.
+Antes de integrar el firmware extendido, ajustar su velocidad y verificar que
+el plazo TX cubra las tramas largas (128 bytes pueden tomar unos 267 ms). Mantener tramas espontáneas actuales P/B y comandos
 antiguos para diagnóstico. La Raspberry integrada usará sólo las órdenes nuevas:
 
 ```text

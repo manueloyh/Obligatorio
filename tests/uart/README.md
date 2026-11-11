@@ -13,7 +13,7 @@ Compila C real con Wall/Wextra/Werror y ejecuta en Unicorn Cortex-M3.
 - driver:141checks. API de una trama uart_procesar_tx sin tareas internas,
   segundo consumidor rechazado, colas/copias, IT/timeout/limpieza, avisos
   tardíos, RX con secuencia, errores/rearme, presupuesto y wrap.
-- port:45checks. HAL/registros simulados, USART2/9600/8N1, IRQ5, rearme,
+- port:45checks. HAL/registros simulados, USART2/4800/8N1, IRQ5, rearme,
   callbacks, RX preservada al cancelar TX y pending compartido conservado.
 
 El banco de comandos temporales fue retirado con esos comandos. El protocolo

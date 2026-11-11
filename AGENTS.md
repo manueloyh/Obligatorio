@@ -103,7 +103,7 @@ completa. Las confirmaciones físicas previas del US-015 se conservan como histo
 | ECHO | PA10 / TIM1_CH3 |
 | LED activo alto | PB12 →330Ω→ánodo; cátodo GND |
 | Botón activo bajo | PB13 a GND, pull-up, EXTI13 ambos flancos, antirrebote30ms |
-| UART | USART2 PA2TX / PA3RX,9600/8N1 |
+| UART | USART2 PA2TX / PA3RX, 4800/8N1 en el montaje aislado actual |
 | SWD | PA13 SWDIO, PA14 SWCLK, GND |
 
 ECHO→slider→10kΩ→PA10; PA10→18kΩ→GND. Montaje previo: STM32 a3,3V desde

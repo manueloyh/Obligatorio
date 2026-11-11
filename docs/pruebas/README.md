@@ -11,6 +11,8 @@ aislado resultó idéntico al anterior a los comentarios.
 
 ## Registro actual
 
+- [25 — UART aislada a 4800](25-uart-optica-4800.md): retorno validado con consultas espaciadas.
+
 - [24 — Ensayo de cola de eventos de longitud1](24-eventos-cola-uno.md):
   sin problemas observados por el usuario; restaura4 por conservadurismo, espera20ms.
 - [23 — Validación funcional y memoria bajo carga](23-memoria-bajo-carga.md):

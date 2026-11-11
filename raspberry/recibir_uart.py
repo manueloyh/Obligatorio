@@ -138,7 +138,7 @@ def main():
             connect_timeout=5, read_timeout=10, write_timeout=10)
 
     # exclusive evita otro receptor cooperativo; no sustituye desactivar getty.
-    with serial.Serial(args.puerto, baudrate=9600, bytesize=serial.EIGHTBITS,
+    with serial.Serial(args.puerto, baudrate=4800, bytesize=serial.EIGHTBITS,
                        parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE,
                        timeout=0.2, xonxoff=False, rtscts=False, dsrdtr=False,
                        exclusive=True) as puerto:
@@ -146,7 +146,7 @@ def main():
                              args=(cola, detener, fallos, conectar), name='mariadb')
         trabajador.start()
         try:
-            LOG.info('UART %s 9600/8N1; Ctrl+C para detener y drenar cola', args.puerto)
+            LOG.info('UART %s 4800/8N1; Ctrl+C para detener y drenar cola', args.puerto)
             recibir(puerto, cola, detener)
         except KeyboardInterrupt:
             LOG.info('Deteniendo recepcion; esperando guardados pendientes')

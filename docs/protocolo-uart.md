@@ -12,6 +12,10 @@ Ver [arquitectura](arquitectura-actual.md) y [funcionamiento](funcionamiento-act
 
 ## 1. Enlace y alcance
 
+El montaje actual con Raspberry usa [UART aislada a 4800/8N1](pruebas/25-uart-optica-4800.md).
+Los 9600 de la tabla y los cálculos siguientes corresponden al enlace histórico
+con el puente NodeMCU; la gramática de los comandos base no cambia.
+
 | Extremos | Configuración |
 | --- | --- |
 | STM32 USART2 ↔ puente NodeMCU | 9600 baudios, 8 bits, sin paridad, 1 bit de parada (8N1). |

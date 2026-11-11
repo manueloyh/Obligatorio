@@ -1,10 +1,17 @@
-# Integración local web y gestor
+# Estado al 11/11/2026
+
+UART aislada con 4N25 a **4800/8N1**. El usuario confirmó varias consultas
+GET_STATUS correctas con firmware base; ver docs/pruebas/25-uart-optica-4800.md.
+Próximo paso: guardar P/B reales y verlas en el historial web.
+
+## Integración web y gestor
 
 Rama codex/raspi-socket-gestor. La web consume el socket JSON v1 del gestor:
 historial paginado, CSV y estado desconectado. Ver raspberry/web/README.md y
 raspberry/servicio/README.md para arrancar ambos procesos. Aún faltan la prueba
 en Raspberry con MariaDB real y la integración de comandos UART y configuración.
-La rama web incluye el firmware extendido; integrar sus fuentes no carga la placa.
+La rama web incluye un parser para el protocolo extendido; el firmware con
+REQ/RSP y BOOT permanece en codex/stm32-comandos-obl2 y no se integra aquí.
 
 ## Antecedentes
 

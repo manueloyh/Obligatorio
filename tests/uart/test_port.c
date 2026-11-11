@@ -32,11 +32,11 @@ void uart_error_rx_desde_isr(bool rearme) { errores++; if(rearme) fallos_rearme+
 int test_main(void) {
     CHECK(!port_uart_init());
     huart2.Instance=USART2; huart2.gState=HAL_UART_STATE_READY; huart2.RxState=HAL_UART_STATE_READY;
-    huart2.Init.BaudRate=9600; huart2.Init.WordLength=UART_WORDLENGTH_8B;
+    huart2.Init.BaudRate=4800; huart2.Init.WordLength=UART_WORDLENGTH_8B;
     huart2.Init.StopBits=UART_STOPBITS_1; huart2.Init.Parity=UART_PARITY_NONE;
     huart2.Init.Mode=UART_MODE_TX_RX; huart2.Init.HwFlowCtl=UART_HWCONTROL_NONE;
     CHECK(port_uart_init() && prioridad==5 && pendientes==1 && deshabilitadas==1 && habilitadas==0);
-    huart2.Init.BaudRate=115200; CHECK(!port_uart_init()); huart2.Init.BaudRate=9600;
+    huart2.Init.BaudRate=115200; CHECK(!port_uart_init()); huart2.Init.BaudRate=4800;
     huart2.hdmarx=(void *)1; CHECK(!port_uart_init()); huart2.hdmarx=NULL;
     huart2.Init.Mode=UART_MODE_TX; CHECK(!port_uart_init()); huart2.Init.Mode=UART_MODE_TX_RX;
     CHECK(port_uart_activar_rx() && habilitadas==1 && abortos_rx==1);
