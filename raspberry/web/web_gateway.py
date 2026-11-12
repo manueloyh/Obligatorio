@@ -25,7 +25,8 @@ MAX_JSON = 65536
 class ManagerClient:
     mode = "gestor"
 
-    def __init__(self, path): self.path = str(path)
+    def __init__(self, path):
+        self.path = str(path)
 
     def request(self, op, args, timeout=8):
         if not hasattr(socket,"AF_UNIX"):
@@ -34,16 +35,23 @@ class ManagerClient:
         client.settimeout(timeout)
         request_id = uuid.uuid4().hex
         stream = None
+        # En éxito, call/export toman la responsabilidad de cerrar ambos objetos.
         keep_open = False
         try:
             client.connect(self.path)
-            payload = {"v":1,"request_id":request_id,"op":op,"args":args}
+            payload = {"v": 1, "request_id": request_id, "op": op, "args": args}
             client.sendall(json.dumps(payload,separators=(",",":")).encode("utf-8")+b"\n")
             stream = client.makefile("rb")
             line = stream.readline(MAX_JSON+1)
-            if len(line)>MAX_JSON or not line.endswith(b"\n"): raise ValueError("Encuadre inválido")
+            if len(line) > MAX_JSON or not line.endswith(b"\n"):
+                raise ValueError("Encuadre inválido")
             reply = json.loads(line)
-            if not isinstance(reply,dict) or reply.get("request_id")!=request_id or reply.get("v")!=1 or type(reply.get("ok")) is not bool:
+            if (
+                not isinstance(reply, dict)
+                or reply.get("request_id") != request_id
+                or reply.get("v") != 1
+                or type(reply.get("ok")) is not bool
+            ):
                 raise ValueError("Sobre inválido")
             if not reply["ok"]:
                 error = reply.get("error",{})
@@ -66,9 +74,12 @@ class ManagerClient:
                 client.close()
 
     def call(self, op, args):
-        client,stream,data = self.request(op,args)
-        try: return data
-        finally: stream.close(); client.close()
+        client, stream, data = self.request(op, args)
+        try:
+            return data
+        finally:
+            stream.close()
+            client.close()
 
     def export(self, args):
         client,stream,data = self.request("export_history",args,timeout=30)
@@ -78,8 +89,10 @@ class ManagerClient:
         def chunks():
             try:
                 while True:
+                    # Reusar el lector: el primer bloque CSV puede estar ya en su buffer.
                     chunk = stream.read1(32768)
-                    if not chunk: break
+                    if not chunk:
+                        break
                     yield chunk
             finally: stream.close(); client.close()
         return chunks()

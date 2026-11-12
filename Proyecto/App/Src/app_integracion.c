@@ -229,7 +229,8 @@ static void tarea_boton(void *argument)
     }
 }
 
-/* Control procesa una sola vez y conserva solo texto para reintentar TX. */
+/* La medida W se procesa una sola vez. Si TX esta llena, Control conserva
+ * la respuesta serializada y el ID activo hasta un unico reintento de envio. */
 static void cerrar_w(size_t longitud)
 {
     s_w_longitud = longitud;
@@ -242,6 +243,8 @@ static void cerrar_w(size_t longitud)
     s_w_longitud = 0; s_w_id = 0;
 }
 
+/* El mailbox trae la medida; la notificacion avisa un fallo de publicacion.
+ * Control compara ambos con el ID activo antes de liberar el turno W. */
 static void revisar_w(void)
 {
     uint32_t fallo = 0;
@@ -268,12 +271,14 @@ static void revisar_w(void)
         if (uart_enviar(s_uart, (const uint8_t *)s_w_respuesta,
                        (uint16_t)s_w_longitud, 0) != UART_OK)
             app_integracion_diag.fallos_envio_control++;
-        s_w_longitud = 0; s_w_id = 0;
+        s_w_longitud = 0;
+        s_w_id = 0;
     }
 }
 
 /* Tarea Control, prioridad1/pila384. Unico escritor operativo de s_control.
- * Duerme hasta que llega un evento copiado. Sensor actualiza el cache;
+ * Espera eventos copiados hasta 20 ms para atender tambien W y BOOT.
+ * Los resultados del sensor actualizan el cache;
  * GET_STATUS solo consulta; SET_THRESH valida/aplica y recalcula con el cache.
  * Publica LED unicamente si cambia su semiperiodo y encola tramas sin esperar.
  * No retiene el mutex del sensor ni hace parpadeos o TX por sondeo. */
@@ -328,6 +333,8 @@ static void tarea_control(void *argument)
                 if (s_w_id != 0U) {
                     enviar_control(texto, app_protocolo_error(evento.request_id, "BUSY", texto, sizeof(texto)));
                 } else {
+                    /* Periodica ejecuta la adquisicion; Control conserva el ID
+                     * para responder sin esperar el sensor dentro de esta tarea. */
                     s_w_id = evento.request_id;
                     if (xTaskNotify(s_periodica_handle, s_w_id, eSetValueWithoutOverwrite) != pdPASS) {
                         s_w_id = 0;

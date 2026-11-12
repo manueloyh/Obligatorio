@@ -32,10 +32,13 @@ class EnlaceUART:
         self.conectar = conectar
         self.guardar = guardar
         self.leer_configuracion = leer_configuracion
+        # Web -> hilo UART: operación, vencimiento en cola y Future de respuesta.
         self.ordenes = Queue(maxsize=8)
+        # UART -> hilo MariaDB: fecha, campos de la medida y Future opcional (W).
         self.adquisiciones = Queue(maxsize=256)
         self.detener = Event()
         self.fin_rx = Event()
+        # Protege la transición de puerto abierto a placa sincronizada y sus umbrales.
         self.estado = Condition()
         self.abierto = False
         self.listo = False
@@ -67,6 +70,7 @@ class EnlaceUART:
     def aplicar_guardada(self, umbrales, espera):
         """Despertar la reconciliación después del commit y esperar confirmación."""
         with self.estado:
+            # Una lectura de configuración iniciada antes de este commit ya no sirve.
             self.revision += 1
             revision = self.revision
             self.listo = False
@@ -121,7 +125,11 @@ class EnlaceUART:
         except ValueError:
             LOG.warning('Trama UART rechazada')
             return None, None
-        if isinstance(mensaje.contenido, protocolo.Adquisicion) and mensaje.request_id is None:
+        # P/B son telemetría espontánea, incluso durante la espera de una respuesta.
+        if (
+            isinstance(mensaje.contenido, protocolo.Adquisicion)
+            and mensaje.request_id is None
+        ):
             self._encolar_adquisicion(recibido, mensaje.contenido)
         return mensaje, recibido
 
@@ -141,6 +149,7 @@ class EnlaceUART:
             contenido = mensaje.contenido
             if isinstance(contenido, protocolo.Arranque) and not sincronizando:
                 raise ErrorUART('DEVICE_RESTARTED', 'La STM32 anunció un reinicio')
+            # Una respuesta tardía o de otro comando no completa esta solicitud.
             if mensaje.request_id != rid or monotonic() >= vence:
                 continue
             if isinstance(contenido, protocolo.ErrorRemoto):
@@ -169,12 +178,16 @@ class EnlaceUART:
             if revision_leida != self.revision:
                 return
 
-        aplicado, _ = self._intercambiar(puerto, encuadre, 'SET_THRESH', protocolo.Umbrales,
-                                         umbrales.u1_mm, umbrales.u2_mm, sincronizando=True)
+        # El ACK indica que se aplicó; GET_STATUS verifica el valor observado.
+        aplicado, _ = self._intercambiar(
+            puerto, encuadre, 'SET_THRESH', protocolo.Umbrales,
+            umbrales.u1_mm, umbrales.u2_mm, sincronizando=True,
+        )
         if aplicado != umbrales:
             raise ErrorUART('INTERNAL', 'La STM32 confirmó otros umbrales')
-        estado, _ = self._intercambiar(puerto, encuadre, 'GET_STATUS', protocolo.Estado,
-                                       sincronizando=True)
+        estado, _ = self._intercambiar(
+            puerto, encuadre, 'GET_STATUS', protocolo.Estado, sincronizando=True,
+        )
         with self.estado:
             self.aplicada = estado.umbrales
             if revision_leida != self.revision:
@@ -203,6 +216,7 @@ class EnlaceUART:
             raise
         else:
             if operacion == 'MEASURE':
+                # La web obtiene resultado e ID después de que MariaDB intente guardarlo.
                 self._encolar_adquisicion(recibido, contenido, respuesta)
             else:
                 with self.estado:
@@ -270,6 +284,7 @@ class EnlaceUART:
     def _almacenar(self):
         conexion = None
         try:
+            # Al cerrar, RX deja de producir antes de que MariaDB termine de vaciar la cola.
             while not self.fin_rx.is_set() or not self.adquisiciones.empty():
                 try:
                     recibido, datos, respuesta = self.adquisiciones.get(timeout=0.2)

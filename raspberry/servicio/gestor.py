@@ -73,6 +73,7 @@ class Gestor:
         self.error_db = error_db
         self.uart = uart
         self.configuracion = configuracion
+        # Serializa el recorrido guardar -> confirmar; las consultas siguen disponibles.
         self.cambios_configuracion = Lock()
 
     def _estado_configuracion(self, deseada):
@@ -86,6 +87,8 @@ class Gestor:
         if not self.cambios_configuracion.acquire(blocking=False):
             raise ErrorOperacion('BUSY', 'Hay otro cambio de configuración en curso')
         try:
+            # Primero queda durable en MariaDB. Si la placa no confirma, el cliente
+            # recibe CONFIG_PENDING con persisted=True y se puede restaurar más tarde.
             self.configuracion.guardar(umbrales)
             espera = max(0, min(5, vence - monotonic()))
             if self.uart is not None and self.uart.aplicar_guardada(umbrales, espera):
