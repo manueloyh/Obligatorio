@@ -29,10 +29,10 @@ bool app_adquisicion_init(QueueHandle_t eventos)
  * puede llegar fuera de orden y puede dar vuelta a0. Control lo compara.
  * fin_tick marca retorno del driver; medicion.tick es la marca de la valida.
  * No se conserva un puntero al evento local: xQueueSend copia su contenido. */
-bool app_adquisicion_ejecutar(app_origen_t origen)
+bool app_adquisicion_leer(app_origen_t origen, app_evento_medicion_t *salida)
 {
-    if (s_sensor == NULL ||
-        (origen != APP_ORIGEN_PERIODICA && origen != APP_ORIGEN_BOTON))
+    if (salida == NULL || s_sensor == NULL ||
+        (origen != APP_ORIGEN_PERIODICA && origen != APP_ORIGEN_BOTON && origen != APP_ORIGEN_WEB))
         return false;
     app_evento_medicion_t evento = {.origen = origen};
     /* Breve seccion critica SOLO para asignar el orden de solicitud.
@@ -48,9 +48,16 @@ bool app_adquisicion_ejecutar(app_origen_t origen)
     if (evento.resultado != US015_OK)
         evento.medicion = (us015_medicion_t){0};
 
-    /* El driver ya libero el sensor. Si la cola esta llena, ceder CPU hasta
-     * 20ms para que Control libere lugar; vencido el plazo, contar descarte. */
+    *salida = evento;
+    return true;
+}
+
+bool app_adquisicion_ejecutar(app_origen_t origen)
+{
+    if (origen != APP_ORIGEN_PERIODICA && origen != APP_ORIGEN_BOTON) return false;
+    app_evento_medicion_t evento;
+    if (!app_adquisicion_leer(origen, &evento)) return false;
     app_evento_t mensaje = {.tipo = APP_EVENTO_SENSOR, .datos.sensor = evento};
     return xQueueSend(s_eventos, &mensaje,
-                     pdMS_TO_TICKS(APP_EVENTOS_ESPERA_PUBLICAR_MS)) == pdTRUE;
+        pdMS_TO_TICKS(APP_EVENTOS_ESPERA_PUBLICAR_MS)) == pdTRUE;
 }

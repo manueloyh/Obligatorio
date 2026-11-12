@@ -13,6 +13,7 @@ typedef struct {
     bool inicializada;
     app_control_estado_t control;
     uint32_t fallos_periodica;
+    uint32_t fallos_mailbox_w;
     uint32_t fallos_boton;
     uint32_t fallos_control;
     uint32_t fallos_led;

@@ -2,7 +2,7 @@
 #define UART_DRIVER_H
 #include <stdbool.h>
 #include <stdint.h>
-#define UART_TX_MAX 96U
+#define UART_TX_MAX 128U
 #define UART_TX_COLA 4U
 #define UART_RX_COLA 64U
 /* Estados internos de API, no codigos numericos del protocolo de texto.
@@ -29,7 +29,7 @@ uart_driver_t *uart_instancia(void);
 uart_status_t uart_init(uart_driver_t *dev);
 /* Desde tarea: habilita RX; puede repetirse para recuperar un rearme fallido. */
 uart_status_t uart_activar_rx(uart_driver_t *dev);
-/* Copia 1..96 bytes. OK significa encolado, NO entrega confirmada en la PC.
+/* Copia 1..128 bytes. OK significa encolado, NO entrega confirmada en la PC.
  * Timeout de cola 0..1000 ms; cada TX tiene presupuesto interno de 250 ms. */
 uart_status_t uart_enviar(uart_driver_t *dev, const uint8_t *datos,
                           uint16_t longitud, uint32_t timeout_ms);

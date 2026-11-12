@@ -75,5 +75,10 @@ int test_main(void)
     ahora=UINT32_MAX-2U;
     CHECK(app_adquisicion_ejecutar(APP_ORIGEN_PERIODICA));
     CHECK(eventos[4].fin_tick==2U); /* Fin del intento tras wrap del tick. */
+    app_evento_medicion_t w;
+    unsigned publicaciones_previas=enviadas;
+    CHECK(app_adquisicion_leer(APP_ORIGEN_WEB,&w));
+    CHECK(w.origen==APP_ORIGEN_WEB && w.intento==6U && enviadas==publicaciones_previas);
+    CHECK(!app_adquisicion_leer(APP_ORIGEN_WEB,NULL));
     return test_failed_line != 0U;
 }

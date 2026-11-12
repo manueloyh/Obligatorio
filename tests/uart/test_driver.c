@@ -10,7 +10,7 @@
 volatile uint32_t test_checks, test_failed_line, test_done;
 #define CHECK(x) do { ++test_checks; if (!(x) && !test_failed_line) test_failed_line=__LINE__; } while(0)
 __attribute__((noinline,noreturn)) void test_stop(void) { test_done=1; for(;;) {} }
-typedef struct { unsigned len,size,count; bool usada; uint8_t bytes[64][100]; } cola_t;
+typedef struct { unsigned len,size,count; bool usada; uint8_t bytes[64][UART_TX_MAX + 2U]; } cola_t;
 typedef struct { bool usada,mutex; unsigned count; } sem_t;
 static cola_t colas[2];
 static sem_t sems[2];
@@ -20,7 +20,7 @@ static int tx_indice,actual;
 static unsigned abortos,liberaciones,rearmes;
 static TickType_t ahora,demora_mutex,espera_rx;
 static bool negar_mutex;
-static uint8_t recibido_tx[96];
+static uint8_t recibido_tx[UART_TX_MAX];
 static uint16_t longitud_tx;
 static const unsigned modos[]={0,1,2,3,0,0}; /* OK, fallo inicio, timeout, error, OK, OK */
 
@@ -83,7 +83,7 @@ BaseType_t xSemaphoreTake(SemaphoreHandle_t h,TickType_t wait) {
         if(negar_mutex || demora_mutex>wait) { ahora+=wait; return pdFALSE; }
         ahora+=demora_mutex; demora_mutex=0;
     } else if(run_worker && wait) {
-        CHECK(wait==250);
+        CHECK(wait==350);
         if(actual!=2) {
             uart_fin_tx_desde_isr(actual!=3);
             uart_fin_tx_desde_isr(false); /* Duplicado no cambia el resultado. */
@@ -110,7 +110,7 @@ void port_uart_cancelar_tx(void) {
 }
 
 int test_main(void) {
-    uart_driver_t *u=uart_instancia(); uart_rx_t rx={77,true}; uint8_t texto[97]={0};
+    uart_driver_t *u=uart_instancia(); uart_rx_t rx={77,true}; uint8_t texto[UART_TX_MAX + 1U]={0};
     CHECK(uart_init(NULL)==UART_ERR_PARAM);
     CHECK(uart_enviar(u,texto,1,0)==UART_ERR_STATE);
     CHECK(uart_recibir(u,&rx,0)==UART_ERR_STATE);
@@ -126,7 +126,7 @@ int test_main(void) {
     CHECK(uart_enviar(NULL,texto,1,0)==UART_ERR_PARAM);
     CHECK(uart_enviar(u,NULL,1,0)==UART_ERR_PARAM);
     CHECK(uart_enviar(u,texto,0,0)==UART_ERR_PARAM);
-    CHECK(uart_enviar(u,texto,97,0)==UART_ERR_PARAM);
+    CHECK(uart_enviar(u,texto,UART_TX_MAX + 1U,0)==UART_ERR_PARAM);
     CHECK(uart_enviar(u,texto,1,1001)==UART_ERR_PARAM);
     CHECK(uart_recibir(u,NULL,0)==UART_ERR_PARAM);
     CHECK(uart_recibir(NULL,&rx,0)==UART_ERR_PARAM);
@@ -176,5 +176,15 @@ int test_main(void) {
     run_worker=false;
     CHECK(uart_procesar_tx(u,0)==UART_TIMEOUT);
     CHECK(uart_diag.fallos_tx==3);
+    /* Limite nuevo: la cola conserva los 128 bytes por copia. */
+    for (unsigned i=0; i<UART_TX_MAX; ++i) texto[i]=(uint8_t)i;
+    CHECK(uart_enviar(u,texto,UART_TX_MAX,0)==UART_OK);
+    CHECK(colas[0].size==UART_TX_MAX+2U && colas[0].count==1U);
+    uint16_t largo_guardado;
+    memcpy(&largo_guardado,colas[0].bytes[0],sizeof(largo_guardado));
+    CHECK(largo_guardado==128U);
+    CHECK(memcmp(colas[0].bytes[0]+2,texto,128U)==0);
+    texto[127]=0;
+    CHECK(colas[0].bytes[0][129]==127U);
     test_stop();
 }

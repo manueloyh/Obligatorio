@@ -106,5 +106,45 @@ int test_main(void)
                 ++listas;
     }
     CHECK(listas==101U);
+    CHECK(app_protocolo_parsear("REQ,101,GET_STATUS", &cmd));
+    CHECK(cmd.tipo == APP_CMD_ESTADO && cmd.request_id == 101U);
+    CHECK(app_protocolo_parsear("REQ,4294967295,SET_THRESH,400,800", &cmd));
+    CHECK(cmd.request_id == UINT32_MAX && cmd.datos.umbrales.u1_mm == 400U);
+    CHECK(app_protocolo_parsear("GET_STATUS", &cmd) && cmd.request_id == 0U);
+    const char *req_malas[] = {"REQ,0,GET_STATUS", "REQ,-1,GET_STATUS",
+        "REQ,4294967296,GET_STATUS", "REQ,,GET_STATUS", "REQ,1",
+        "REQ,1,GET_STATUS,x", "REQ,1,SET_THRESH,20,", "MEASURE"};
+    for (unsigned i = 0; i < sizeof(req_malas)/sizeof(req_malas[0]); ++i) {
+        app_evento_t previo = cmd;
+        CHECK(!app_protocolo_parsear(req_malas[i], &cmd));
+        CHECK(memcmp(&previo, &cmd, sizeof(cmd)) == 0);
+    }
+    CHECK(app_protocolo_request_id("REQ,42,PING") == 42U);
+    CHECK(app_protocolo_request_id("REQ,42,") == 42U);
+    CHECK(app_protocolo_request_id("REQ,42x,PING") == 0U);
+    CHECK(app_protocolo_request_id("REQ,0,PING") == 0U);
+    CHECK(app_protocolo_request_id("REQ,4294967296,PING") == 0U);
+    CHECK(app_protocolo_parsear("REQ,5,MEASURE", &cmd));
+    CHECK(cmd.tipo==APP_CMD_MEDIR && cmd.request_id==5U);
+    e.origen=APP_ORIGEN_WEB;
+    CHECK(app_protocolo_medicion(&e,texto,sizeof(texto))>0U);
+    CHECK(strstr(texto,",W\n")!=NULL);
+    char rsp[UART_TX_MAX + 1U];
+    CHECK(app_protocolo_error(42U, "COMMAND", rsp, sizeof(rsp)) > 0U);
+    CHECK(strcmp(rsp, "RSP,42,ERR,COMMAND\n") == 0);
+    CHECK(app_protocolo_error(0U, "COMMAND", rsp, sizeof(rsp)) > 0U);
+    CHECK(strcmp(rsp, "ERR,COMMAND\n") == 0);
+    size_t n = app_protocolo_estado(&estado, UINT32_MAX, rsp, sizeof(rsp));
+    CHECK(app_protocolo_respuesta(UINT32_MAX, rsp, sizeof(rsp), n) == n + 15U);
+    CHECK(strncmp(rsp, "RSP,4294967295,STATUS,", strlen("RSP,4294967295,STATUS,")) == 0);
+    /* 15 bytes de prefijo + 113 de payload = 128, incluido LF. */
+    memset(rsp, 'X', 112U); rsp[112] = '\n'; rsp[113] = 0;
+    CHECK(app_protocolo_respuesta(UINT32_MAX, rsp, sizeof(rsp), 113U) == 128U);
+    CHECK(rsp[127] == '\n' && rsp[128] == 0);
+    memset(rsp, 'X', 113U); rsp[113] = '\n'; rsp[114] = 0;
+    CHECK(app_protocolo_respuesta(UINT32_MAX, rsp, sizeof(rsp), 114U) == 0U);
+    strcpy(rsp, "ERR,THRESH\n");
+    CHECK(app_protocolo_respuesta(1U, rsp, 17U, 11U) == 0U);
+    CHECK(app_protocolo_respuesta(1U, rsp, sizeof(rsp), 0U) == 0U);
     return test_failed_line!=0;
 }

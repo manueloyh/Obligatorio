@@ -31,10 +31,13 @@ struct uart_driver {
 static struct uart_driver s_uart;
 volatile uart_diag_t uart_diag;
 
+/* 128 bytes 8N1 a 4800 baudios ocupan unos 267 ms de cable. */
+#define UART_TX_FIN_MS 350U
+
 /* Solo desde la tarea TX: consume UNA trama. Reservar el rol de consumidor
  * antes de esperar evita que otra llamada lo tome en paralelo. Cola vacia
  * devuelve TIMEOUT normal; una trama retirada se consume aun si TX falla.
- * espera_cola_ms limita la cola; el fin IT tiene otro presupuesto de250ms. */
+ * espera_cola_ms limita la cola; el fin IT tiene un presupuesto separado. */
 uart_status_t uart_procesar_tx(uart_driver_t *dev, uint32_t espera_cola_ms)
 {
     if (dev != &s_uart || espera_cola_ms > 1000U) return UART_ERR_PARAM;
@@ -65,10 +68,9 @@ uart_status_t uart_procesar_tx(uart_driver_t *dev, uint32_t espera_cola_ms)
     bool iniciado = port_uart_iniciar_tx(trama.datos, trama.longitud);
     if (!iniciado) s_uart.activa = false;
     taskEXIT_CRITICAL();
-    /* La ISR da el semaforo y registra correcto; la tarea duerme aqui.
-     * Si iniciar fallo no espera250ms, pasa directamente al cierre. */
+    /* La ISR da el semaforo; si iniciar fallo, cerrar sin esperar. */
     bool terminado = iniciado &&
-        xSemaphoreTake(s_uart.fin, pdMS_TO_TICKS(250U)) == pdTRUE;
+        xSemaphoreTake(s_uart.fin, pdMS_TO_TICKS(UART_TX_FIN_MS)) == pdTRUE;
     taskENTER_CRITICAL();
     /* Tanto timeout como exito cierran el prestamo del buffer local al HAL.
      * activa=false hace ignorar un callback de fin tardio de esta TX. */

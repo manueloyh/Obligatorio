@@ -10,6 +10,14 @@ La referencia lexical de31fuentes/headers y el binario aislado coincidieron
 antes/después de comentar. Ver [cierre](../../docs/cierre-final-desarrollo.md)
 y [resultado del ensayo de cola](../../docs/pruebas/24-eventos-cola-uno.md).
 
+## Etapa local REQ/RSP
+
+GET_STATUS y SET_THRESH admiten REQ y responden RSP; formatos antiguos conservados.
+MEASURE/W y BOOT pendientes. TX admite 128 bytes. Validacion 05/11/2026 aportada
+por el usuario desde PowerShell: App 114/46/112/275/838 (1385), UART driver 146
+ y port 45, banco init 20, todos correctos. Eventos 36 bytes, TX 130 bytes;
+heap libre/minimo de init 848/848 bytes. Sin scheduler ni placa.
+Las cifras de octubre siguientes describen la base historica.
 ## Build reproducible
 
 Desde la raíz, con Python y GCC ARM de CubeIDE instalado en C:/ST:
@@ -65,3 +73,41 @@ Elementos: eventos32, LED4, TX98 y RX8bytes. No ejecuta Idle ni la eliminación
 de defaultTask; tampoco mide pilas o mínimos bajo carga en placa.
 
 [Registro vigente del ensayo y sus límites](../../docs/pruebas/24-eventos-cola-uno.md).
+
+## Etapas W y BOOT
+
+MEASURE correlacionado y origen W implementados en esta rama. Se mantienen seis
+tareas; Periodica comparte P/W y hay mailbox dedicado. Control espera hasta 20 ms.
+W fue validada en PowerShell externo: control 114, adquisicion 50, tareas 167,
+protocolo 279, final 904, sin fallos; init 22, heap libre/minimo 728/728 bytes.
+Estos resultados son anteriores a BOOT y no representan carga en placa.
+
+BOOT agrega casos en final y una suite boot_legacy para la restauracion antigua
+desde el arranque. Incluyen espera de RX activa, reintento de disponibilidad,
+TX llena, periodo de 2 s y wrap, configuracion invalida, restauracion 400/800,
+GET_STATUS, ACK perdido y disponibilidad duplicada. Ejecutar adicionalmente:
+
+```powershell
+python tests/app/run.py --deps build/test-deps --suite boot_legacy
+```
+
+BOOT validado segun salida de PowerShell externo aportada por el usuario,
+registrada el 09/11/2026: build y sintaxis/capas correctos; ELF text 41404,
+data 96, bss 16096. Suites control 114, adquisicion 50, tareas 167, protocolo 279,
+final 979, boot_legacy 979: 2568 comprobaciones sin fallos (incluye la regresion
+repetida con restauracion antigua). Init 22, heap libre/minimo 728/728 bytes;
+seis tareas App mas defaultTask CMSIS(3), eventos 36 bytes, estructura RTOS 72.
+Kernel/heap reales y ports simulados, sin scheduler ni placa: siguen pendientes
+integracion Raspberry, reinicios fisicos y memoria/pilas bajo carga.
+Detalle y limites en docs/tareas/stm32-comandos-obl2.md.
+
+Revision posterior: final y boot_legacy agregan intercalados de resultado W y
+aviso de fallo (IDs iguales/antiguos), BUSY, cierre INTERNAL y duplicado durante
+reintento TX. Comprueban no reprocesar mediciones ni liberar otra solicitud.
+Ampliacion validada segun salida de PowerShell externo aportada por el usuario,
+registrada el 09/11/2026: control 114, adquisicion 50, tareas 167, protocolo 279,
+final 1071 y boot_legacy 1071; total 2752 comprobaciones sin fallos. Build y
+sintaxis/capas correctos; ELF text 41436, data 96, bss 16096 bytes. Init 22,
+heap libre/minimo 728/728 bytes, mismas tareas y tamanos de colas. Los 2568 checks
+anteriores son previos a la correccion. Se mantienen los limites de simulacion
+y pendientes fisicos indicados arriba; estas corridas no las ejecuto el agente.
