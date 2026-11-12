@@ -92,9 +92,17 @@ class WebTest(unittest.TestCase):
         data=json.loads(self.request('/api/v1/history?'+query+'&limit=100&offset=100')[2])['data']
         self.assertEqual(len(data['items']),100); self.assertTrue(data['hay_mas'])
         self.assertIsInstance(data['items'][0]['id'],str)
+        ids = []
+        for offset in (0, 100):
+            path = f'/api/v1/history?{query}&limit=100&offset={offset}&orden=desc'
+            page = json.loads(self.request(path)[2])['data']
+            ids.extend(int(row['id']) for row in page['items'])
+        self.assertEqual(ids, list(range(10005, 9805, -1)))
+        self.assertEqual(self.request('/api/v1/history?' + query + '&orden=desc&orden=asc')[0], 400)
         code,headers,csv=self.request('/api/v1/history.csv?'+query)
         self.assertEqual(code,200); self.assertIn('attachment',headers['Content-Disposition'])
         self.assertEqual(len(csv.splitlines()),10006)
+        self.assertTrue(csv.splitlines()[1].startswith(b'1,'))
 
     def test_invalid_ranges_and_origin(self):
         self.assertEqual(self.request('/api/v1/history?desde=2026-02-30T00:00:00Z&hasta=2026-03-01T00:00:00Z')[0],400)

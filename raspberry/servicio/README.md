@@ -1,5 +1,15 @@
 # Gestor local del obligatorio 2
 
+Para el [arranque automático](../../docs/tareas/arranque-automatico.md),
+el instalador configura los servicios y entrega la clave al gestor mediante
+la credencial de systemd. La ejecución manual sigue pidiéndola por consola.
+
+El [gestor con UART](../../docs/tareas/integrar-medicion-web.md) requiere el
+firmware extendido a 4800 y la migración `002_configuracion.sql` en MariaDB.
+Se inicia con `--puerto /dev/serial0`. La guía cubre las filas W y la
+aplicación y restauración de umbrales. Sin `--puerto` se mantiene el modo
+de historial descrito abajo.
+
 Primera implementación de la interfaz JSON por socket Unix. history y
 export_history consultan la tabla adquisiciones de MariaDB. El estado informa
 conectado=false sin acceso a placa, con configuracion=null hasta integrar la

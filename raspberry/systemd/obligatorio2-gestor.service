@@ -1,0 +1,23 @@
+[Unit]
+Description=Gestor UART y MariaDB del Obligatorio 2
+Requires=mariadb.service
+After=mariadb.service
+
+[Service]
+Type=exec
+User=pi
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/obligatorio2
+RuntimeDirectory=obligatorio2
+RuntimeDirectoryMode=0750
+LoadCredential=mariadb-password:/etc/obligatorio2/mariadb-password
+ExecStart=/usr/bin/python3 -B -m raspberry.servicio.gestor --puerto /dev/serial0 --socket /run/obligatorio2/gestor.sock --clave-archivo ${CREDENTIALS_DIRECTORY}/mariadb-password
+StandardInput=null
+KillSignal=SIGINT
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

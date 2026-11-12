@@ -96,6 +96,11 @@ def history_args(query, pagination=True):
         args[key]=values[0]
     if args["desde"]>args["hasta"]: raise ServiceError("INVALID_ARGUMENT","Desde debe ser anterior o igual a hasta.")
     if pagination:
+        if "orden" in query:
+            orden = query["orden"]
+            if len(orden) != 1 or orden[0] not in ("asc", "desc"):
+                raise ServiceError("INVALID_ARGUMENT", "Orden de historial inválido.")
+            args["orden"] = orden[0]
         for key,default,low,high in (("limit","100",1,500),("offset","0",0,2147483647)):
             values = query.get(key,[default])
             if len(values)!=1 or not re.fullmatch(r"[0-9]{1,10}",values[0]): raise ServiceError("INVALID_ARGUMENT","Paginación inválida.")

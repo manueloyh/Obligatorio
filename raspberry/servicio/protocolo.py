@@ -164,7 +164,8 @@ def interpretar(linea: str) -> Mensaje:
     elif campos[:2] == ["ACK", "SET_THRESH"] and len(campos) == 4:
         contenido = _umbrales(_numero(campos[2]), _numero(campos[3]))
     elif campos[0] == "ERR" and len(campos) == 2 and campos[1] in (
-        ERRORES_COMANDO if request_id is not None else ERRORES_COMANDO + ERRORES_ENCUADRE
+        ERRORES_COMANDO + ("INTERNAL",) if request_id is not None
+        else ERRORES_COMANDO + ERRORES_ENCUADRE
     ):
         contenido = ErrorRemoto(campos[1])
     elif campos == ["BOOT", "2"] and request_id is None:

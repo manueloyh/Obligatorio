@@ -11,6 +11,8 @@ aislado resultó idéntico al anterior a los comentarios.
 
 ## Registro actual
 
+- [26 — Aceptación del Obligatorio 2](26-aceptacion-obligatorio2.md).
+  Evidencia de historial, medición web, persistencia y recuperación en banco.
 - [25 — UART aislada a 4800](25-uart-optica-4800.md): retorno validado con consultas espaciadas.
 
 - [24 — Ensayo de cola de eventos de longitud1](24-eventos-cola-uno.md):

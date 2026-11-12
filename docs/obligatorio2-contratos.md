@@ -9,7 +9,8 @@ Cambiar un campo exige coordinar firmware, servicio y web antes de integrar.
 Ya existen MEAS y ERR,SENSOR P/B, GET_STATUS y SET_THRESH sin correlación.
 El script guardar_tramas.py sólo prueba ingreso manual y guardado de P/B.
 MariaDB y la tabla inicial fueron probadas por el usuario en Raspberry.
-Todo REQ/RSP, origen W, BOOT, socket y HTTP de este documento queda POR IMPLEMENTAR.
+Esa era la base al acordar el contrato. El avance de REQ/RSP, origen W, BOOT,
+socket, HTTP y persistencia queda en [la integración web](tareas/integrar-medicion-web.md).
 No alimentar el parser manual con estas extensiones esperando que las admita.
 
 ## Propiedad y ejecución
@@ -93,9 +94,9 @@ también restaura los valores durables, aunque no reciba BOOT.
 Un BOOT recibido mientras ya se restaura no dispara restauraciones duplicadas.
 La telemetría válida puede indicar presencia sin demostrar configuración aplicada.
 
-Nueva tabla configuracion: fila id=1, u1_mm/u2_mm con misma restricción y defaults
-200/600, actualizado_en DATETIME(3) UTC. Responsable Raspberry entrega script 002;
-no editar 001 ya aplicada. Es una decisión de contrato, tabla aún no implementada.
+La [migración 002](../raspberry/sql/002_configuracion.sql) crea la tabla
+configuracion con fila id=1, u1_mm/u2_mm con la misma restricción y valores
+iniciales 200/600, y actualizado_en DATETIME(3) UTC.
 
 PUT de umbrales guarda primero configuración deseada mediante commit, después la
 envía y verifica. Mantener separado deseado (durable) y aplicado (observado en RAM).
@@ -145,7 +146,7 @@ base, measure devuelve adquisición con id=null y persisted=false, sin inventar 
 | measure | {} | adquisicion con campos del ejemplo, persisted |
 | get_config | {} | deseada:{u1_mm,u2_mm}, aplicada:{u1_mm,u2_mm} o null, sincronizada |
 | set_config | {u1_mm:400,u2_mm:800} | mismo objeto de get_config, persisted:true |
-| history | {desde:UTC,hasta:UTC,limit:100,offset:0} | items:[adquisicion], hay_mas:boolean |
+| history | {desde:UTC,hasta:UTC,limit:100,offset:0,orden?:asc/desc} | items:[adquisicion], hay_mas:boolean |
 
 status ejecuta GET_STATUS correlacionado; no dispara medición. observado_en es UTC
 al recibir STATUS o null si desconectado. ultima_valida es null o {id_stm32,
@@ -159,8 +160,9 @@ Cerrar descriptor serial ante fallo y reintentar apertura cada 2 s; no ejecutar
 órdenes nuevas antes de restauración. El puerto abierto solo no demuestra conexión.
 
 history valida timestamps RFC3339 UTC con Z y segundos, desde <= hasta; limit
-1..500, offset >=0. Orden ascendente por recibido_en,id y consulta LIMIT+1 para
-hay_mas. Los IDs pueden tener huecos. Ventana nueva ante nuevas consultas: paginación
+1..500, offset >=0. `orden` admite `asc` (por defecto) o `desc` y se aplica a
+recibido_en e id antes de paginar. El historial web solicita `desc`. Se consulta
+LIMIT+1 para hay_mas. Los IDs pueden tener huecos. Ventana nueva ante nuevas consultas: paginación
 no promete snapshot entre solicitudes. Exportación usa paginación por clave temporal
 +ID, lotes de 500 y tope de ID fijado al inicio para excluir inserciones posteriores.
 El responsable servicio provee operación export_history separada: mismos extremos,
@@ -188,7 +190,7 @@ El servidor genera un ID local por solicitud. Mantener nombres JSON del socket.
 | POST /api/v1/measure con {} | measure |
 | GET /api/v1/config | get_config |
 | PUT /api/v1/config con {u1_mm,u2_mm} | set_config |
-| GET /api/v1/history?desde=...&hasta=...&limit=100&offset=0 | history |
+| GET /api/v1/history?desde=...&hasta=...&limit=100&offset=0&orden=desc | history |
 | GET /api/v1/history.csv?desde=...&hasta=... | export_history, descarga CSV |
 
 HTTP 200 en éxito, 400 INVALID_ARGUMENT, 409 CONFIG_PENDING/DEVICE_RESTARTED,

@@ -4,12 +4,15 @@ import json
 from pathlib import Path
 import socket
 import sys
+from tempfile import TemporaryDirectory
 from threading import Thread
 from types import SimpleNamespace
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'raspberry/servicio'))
+from configuracion import AlmacenConfiguracion
+import gestor as gestor_module
 from gestor import Gestor, Peticion
 
 
@@ -53,6 +56,60 @@ class GestorTest(unittest.TestCase):
         self.assertIn('recibido_en < %s', sql)
         self.assertEqual(params, (datetime(2026, 11, 4, 18), datetime(2026, 11, 4, 18, 0, 1), 2, 5))
         self.db.close.assert_called_once()
+
+    def test_orden_descendente_se_aplica_antes_del_offset(self):
+        self.c.fetchall.return_value = [self.row]
+        res = self.pedir(args={**self.args, 'limit': 1, 'offset': 100, 'orden': 'desc'})
+        self.assertTrue(res['ok'])
+        sql, params = self.c.execute.call_args.args
+        self.assertIn('ORDER BY recibido_en DESC, id DESC LIMIT %s OFFSET %s', sql)
+        self.assertEqual(params[-2:], (2, 100))
+        self.assertEqual(self.pedir(args={**self.args, 'orden': 'otro'})['error']['code'],
+                         'INVALID_ARGUMENT')
+
+    def test_configuracion_persistida_sin_uart_se_informa_pendiente(self):
+        self.gestor.configuracion = AlmacenConfiguracion(self.conectar, DBError)
+        res = self.pedir(op='set_config', args={'u1_mm': 400, 'u2_mm': 800})
+        self.assertEqual(res['error']['code'], 'CONFIG_PENDING')
+        self.assertTrue(res['error']['persisted'])
+        sql, params = self.c.execute.call_args.args
+        self.assertIn('INSERT INTO configuracion', sql)
+        self.assertEqual(params, (400, 800))
+        self.db.commit.assert_called_once()
+        self.c.fetchone.return_value = (400, 800)
+        res = self.pedir(op='get_config', args={})
+        self.assertEqual(res['data'], dict(deseada={'u1_mm': 400, 'u2_mm': 800},
+                                          aplicada=None, sincronizada=False))
+
+    def test_commit_de_configuracion_fallido_no_se_informa_como_guardado(self):
+        self.gestor.configuracion = AlmacenConfiguracion(self.conectar, DBError)
+        self.db.commit.side_effect = DBError('detalle privado')
+        res = self.pedir(op='set_config', args={'u1_mm': 400, 'u2_mm': 800})
+        self.assertEqual(res['error']['code'], 'DB_UNAVAILABLE')
+        self.assertNotIn('persisted', res['error'])
+        self.assertNotIn('detalle privado', str(res))
+
+    def test_clave_por_archivo_no_abre_prompt_interactivo(self):
+        conectar = MagicMock()
+        pymysql = SimpleNamespace(MySQLError=DBError, connect=conectar)
+        with TemporaryDirectory() as temp:
+            credencial = Path(temp) / 'mariadb-password'
+            credencial.write_bytes(' clave de prueba ñ \n'.encode('utf-8'))
+            with patch.dict(sys.modules, pymysql=pymysql), \
+                    patch.object(sys, 'argv', ['gestor', '--clave-archivo', str(credencial)]), \
+                    patch.object(gestor_module, 'getpass', side_effect=AssertionError), \
+                    patch.object(gestor_module, 'servir',
+                                 side_effect=lambda ruta, gestor: gestor.conectar()):
+                gestor_module.main()
+            self.assertEqual(conectar.call_args.kwargs['password'], ' clave de prueba ñ ')
+
+    def test_archivo_de_clave_invalido_se_rechaza(self):
+        with TemporaryDirectory() as temp:
+            credencial = Path(temp) / 'mariadb-password'
+            for datos in (b'', b'\n', b'dos\nlineas\n', b'clave\0'):
+                credencial.write_bytes(datos)
+                with self.assertRaises(ValueError):
+                    gestor_module.leer_clave(credencial)
 
     def test_rechazos_sin_acceder_a_base(self):
         for raw in (b'[]\n', b'{', b'X'*65536 + b'\n'):

@@ -73,8 +73,12 @@ class DemoService:
                 self.require_database()
                 lower = datetime.fromisoformat(args["desde"].replace("Z","+00:00")).isoformat(timespec="milliseconds").replace("+00:00","Z")
                 upper = (datetime.fromisoformat(args["hasta"].replace("Z","+00:00")) + timedelta(seconds=1)).isoformat(timespec="milliseconds").replace("+00:00","Z")
+                columnas = "recibido_en DESC, id DESC" if args.get("orden") == "desc" else "recibido_en,id"
                 with self.connect() as db:
-                    rows = db.execute("SELECT * FROM muestras WHERE recibido_en>=? AND recibido_en<? ORDER BY recibido_en,id LIMIT ? OFFSET ?", (lower, upper,args["limit"]+1,args["offset"])).fetchall()
+                    rows = db.execute(
+                        "SELECT * FROM muestras WHERE recibido_en>=? AND recibido_en<? "
+                        f"ORDER BY {columnas} LIMIT ? OFFSET ?",
+                        (lower, upper, args["limit"] + 1, args["offset"])).fetchall()
                 return {"items":[self.acquisition(r) for r in rows[:args["limit"]]], "hay_mas":len(rows)>args["limit"]}
             if op == "set_config":
                 self.require_database()

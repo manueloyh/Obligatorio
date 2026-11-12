@@ -106,7 +106,9 @@ No se afirma que GitHub Actions haya ejecutado el cambio todavía.
 [Contexto de esta tarea](docs/tareas/web-letra-obl2.md).
 [Contrato del equipo](https://github.com/manueloyh/Obligatorio/blob/9bb06b0/docs/obligatorio2-contratos.md).
 
-La plantilla raspi-panel.service inicia la web en modo gestor, no todo el sistema.
+El [instalador de arranque automático](../../docs/tareas/arranque-automatico.md)
+habilita MariaDB, el gestor UART y el panel web. La web usa el socket
+`/run/obligatorio2/gestor.sock`.
 Su ruta de ejemplo es /home/pi/Obligatorio/raspberry/web en el checkout unificado.
 Adaptar usuario/rutas y permisos, comprobar manualmente y después coordinar su
 instalación con quien opera la Raspberry. No se instaló ni reinició ningún servicio.

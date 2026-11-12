@@ -80,8 +80,8 @@ function rowsInto(id,rows) {
 }
 async function recent() {
   const now=serverNow||new Date(), since=new Date(now.getTime()-120000);
-  const q=new URLSearchParams({desde:nowSecond(since),hasta:nowSecond(now),limit:100,offset:0});
-  try { const r=await api('/api/v1/history?'+q); rowsInto('recent-rows',r.data.items.slice(-6).reverse()); text('recent-message',r.data.hay_mas?'Hay más registros en el intervalo. Abrí el historial para recorrerlos.':''); }
+  const q=new URLSearchParams({desde:nowSecond(since),hasta:nowSecond(now),limit:6,offset:0,orden:'desc'});
+  try { const r=await api('/api/v1/history?'+q); rowsInto('recent-rows',r.data.items); text('recent-message',r.data.hay_mas?'Hay más registros en el intervalo. Abrí el historial para recorrerlos.':''); }
   catch(error) { rowsInto('recent-rows',[]); text('recent-message',`No se pudo consultar el historial: ${error.message}`); }
 }
 function nowSecond(date) { return date.toISOString().slice(0,19)+'Z'; }
@@ -133,7 +133,7 @@ async function search(reset=false) {
   try {
     if(reset||!historyQuery) {historyQuery=queryDates(); offset=0;}
     busy($('search'),true,'Consultando…'); $('previous').disabled=$('next').disabled=true;
-    const q=new URLSearchParams({...historyQuery,limit:100,offset});
+    const q=new URLSearchParams({...historyQuery,limit:100,offset,orden:'desc'});
     const r=await api('/api/v1/history?'+q); if(seq!==historySequence)return;
     rowsInto('history-rows',r.data.items);
     text('history-summary',r.data.items.length?`Mostrando ${offset+1} a ${offset+r.data.items.length}${r.data.hay_mas?'; hay más registros.':'.'}`:'No hay registros en este intervalo.');

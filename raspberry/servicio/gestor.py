@@ -1,7 +1,8 @@
-"""Gestor local v1: historial MariaDB sin depender de la UART."""
+"""Gestor local v1: historial, medición UART y configuración persistente."""
 import argparse
 import csv
-from contextlib import closing
+from contextlib import ExitStack, closing
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from getpass import getpass
 import io
@@ -12,6 +13,15 @@ from pathlib import Path
 import re
 import socketserver
 import stat
+from threading import Lock
+from time import monotonic
+
+if __package__:
+    from .configuracion import AlmacenConfiguracion, ErrorConfiguracion, Umbrales
+    from .uart_vivo import EnlaceUART, ErrorUART
+else:
+    from configuracion import AlmacenConfiguracion, ErrorConfiguracion, Umbrales
+    from uart_vivo import EnlaceUART, ErrorUART
 
 MAX = 65536
 CAMPOS = ('id', 'recibido_en', 'id_stm32', 'origen', 'resultado', 'distancia_mm')
@@ -20,9 +30,10 @@ RANGO = ' recibido_en >= %s AND recibido_en < %s'
 
 
 class ErrorOperacion(Exception):
-    def __init__(self, code, message):
+    def __init__(self, code, message, *, persisted=False):
         super().__init__(message)
         self.code = code
+        self.persisted = persisted
 
 
 def fecha(valor):
@@ -46,22 +57,87 @@ def rango(args):
         raise ValueError('Fecha final fuera de rango') from e
 
 
+def fecha_utc(recibido):
+    return recibido.isoformat(timespec='milliseconds') + 'Z'
+
+
 def fila(row):
     i, recibido, stm, origen, resultado, mm = row
-    return dict(zip(CAMPOS, (str(i), recibido.isoformat(timespec='milliseconds') + 'Z',
+    return dict(zip(CAMPOS, (str(i) if i is not None else None, fecha_utc(recibido),
                              stm, origen, resultado, mm)))
 
 
 class Gestor:
-    def __init__(self, conectar, error_db):
+    def __init__(self, conectar, error_db, uart=None, configuracion=None):
         self.conectar = conectar
         self.error_db = error_db
+        self.uart = uart
+        self.configuracion = configuracion
+        self.cambios_configuracion = Lock()
+
+    def _estado_configuracion(self, deseada):
+        aplicada, lista = self.uart.configuracion_observada() if self.uart else (None, False)
+        return dict(deseada=asdict(deseada),
+                    aplicada=asdict(aplicada) if aplicada is not None else None,
+                    sincronizada=lista and aplicada == deseada)
+
+    def _cambiar_configuracion(self, umbrales):
+        vence = monotonic() + 7.5
+        if not self.cambios_configuracion.acquire(blocking=False):
+            raise ErrorOperacion('BUSY', 'Hay otro cambio de configuración en curso')
+        try:
+            self.configuracion.guardar(umbrales)
+            espera = max(0, min(5, vence - monotonic()))
+            if self.uart is not None and self.uart.aplicar_guardada(umbrales, espera):
+                datos = self._estado_configuracion(umbrales)
+                if datos['sincronizada']:
+                    return dict(datos, persisted=True)
+            raise ErrorOperacion(
+                'CONFIG_PENDING', 'Umbrales guardados; falta confirmación de la STM32',
+                persisted=True,
+            )
+        finally:
+            self.cambios_configuracion.release()
+
+    def estado(self):
+        datos = dict(conectado=False, observado_en=None, almacenamiento_ok=False,
+                     ultima_valida=None, ultimo_intento=None, semiperiodo_ms=None,
+                     configuracion=None)
+        deseada = None
+        if self.configuracion is not None:
+            try:
+                deseada = self.configuracion.leer()
+                datos['configuracion'] = self._estado_configuracion(deseada)
+            except ErrorConfiguracion:
+                pass
+        if self.uart is not None:
+            datos['almacenamiento_ok'] = self.uart.almacenamiento_ok
+            try:
+                estado, recibido = self.uart.solicitar('GET_STATUS')
+            except ErrorUART:
+                return datos
+            datos.update(
+                conectado=True, observado_en=fecha_utc(recibido),
+                ultima_valida=asdict(estado.ultima_valida) if estado.ultima_valida else None,
+                ultimo_intento=asdict(estado.ultimo_intento) if estado.ultimo_intento else None,
+                semiperiodo_ms=estado.semiperiodo_ms,
+            )
+            if deseada is not None:
+                datos['configuracion'] = self._estado_configuracion(deseada)
+            return datos
+        try:
+            with closing(self.conectar()) as db, db.cursor() as c:
+                c.execute('SELECT id FROM adquisiciones LIMIT 1')
+            datos['almacenamiento_ok'] = True
+        except self.error_db:
+            pass
+        return datos
 
     def operar(self, op, args):
         if op in ('history', 'export_history'):
             permitidos = {'desde', 'hasta'}
             if op == 'history':
-                permitidos |= {'limit', 'offset'}
+                permitidos |= {'limit', 'offset', 'orden'}
             if args.keys() - permitidos:
                 raise ValueError('Argumentos desconocidos')
             limites = rango(args)
@@ -71,9 +147,13 @@ class Gestor:
             if (type(limit) is not int or not 1 <= limit <= 500
                     or type(offset) is not int or not 0 <= offset <= 2**64 - 1):
                 raise ValueError('limit u offset invalido')
+            orden = args.get('orden', 'asc')
+            if orden not in ('asc', 'desc'):
+                raise ValueError('orden invalido')
+            columnas = 'recibido_en DESC, id DESC' if orden == 'desc' else 'recibido_en,id'
             with closing(self.conectar()) as db, db.cursor() as c:
                 c.execute(SELECT + ' WHERE' + RANGO +
-                          ' ORDER BY recibido_en,id LIMIT %s OFFSET %s',
+                          f' ORDER BY {columnas} LIMIT %s OFFSET %s',
                           (*limites, limit + 1, offset))
                 rows = c.fetchall()
             return {'items': [fila(r) for r in rows[:limit]], 'hay_mas': len(rows) > limit}
@@ -86,18 +166,23 @@ class Gestor:
         elif op not in ('status', 'measure', 'get_config') or args:
             raise ValueError('Operacion o argumentos invalidos')
         if op == 'status':
-            try:
-                with closing(self.conectar()) as db, db.cursor() as c:
-                    c.execute('SELECT id FROM adquisiciones LIMIT 1')
-                almacenamiento = True
-            except self.error_db:
-                almacenamiento = False
-            return dict(conectado=False, observado_en=None, almacenamiento_ok=almacenamiento,
-                        ultima_valida=None, ultimo_intento=None, semiperiodo_ms=None,
-                        configuracion=None)
+            return self.estado()
         if op == 'measure':
-            raise ErrorOperacion('SERIAL_OFFLINE', 'UART no integrada')
-        raise ErrorOperacion('CONFIG_PENDING', 'Configuracion persistente no integrada')
+            if self.uart is None:
+                raise ErrorOperacion('SERIAL_OFFLINE', 'Gestor iniciado sin UART')
+            try:
+                registro = self.uart.solicitar('MEASURE')
+            except ErrorUART as error:
+                raise ErrorOperacion(error.code, str(error)) from error
+            return dict(adquisicion=fila(registro), persisted=registro[0] is not None)
+        if self.configuracion is None:
+            raise ErrorOperacion('CONFIG_PENDING', 'Gestor iniciado sin configuración persistente')
+        try:
+            if op == 'set_config':
+                return self._cambiar_configuracion(Umbrales(u1, u2))
+            return self._estado_configuracion(self.configuracion.leer())
+        except ErrorConfiguracion as error:
+            raise ErrorOperacion('DB_UNAVAILABLE', str(error)) from error
 
     def exportar(self, limites):
         # El generador mantiene la misma transaccion hasta EOF o cierre del cliente.
@@ -183,16 +268,22 @@ class Peticion(socketserver.StreamRequestHandler):
             logging.warning('Exportacion interrumpida: %s', error.code)
             return
         try:
-            self.enviar(dict(respuesta, ok=False, error={'code': error.code, 'message': str(error)}))
+            detalle = {'code': error.code, 'message': str(error)}
+            if error.persisted:
+                detalle['persisted'] = True
+            self.enviar(dict(respuesta, ok=False, error=detalle))
         except OSError:
             pass
 
 
 def servir(ruta, gestor):
     # El directorio debe ser privado del servicio; no reemplazar un socket existente.
+    class Servidor(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = True
+
     modo_anterior = os.umask(0o117)
     try:
-        servidor = socketserver.UnixStreamServer(str(ruta), Peticion, bind_and_activate=False)
+        servidor = Servidor(str(ruta), Peticion, bind_and_activate=False)
         try:
             servidor.server_bind()
         except BaseException:
@@ -214,23 +305,63 @@ def servir(ruta, gestor):
                 ruta.unlink()
 
 
+def leer_clave(ruta):
+    clave = ruta.read_bytes().decode('utf-8').removesuffix('\n')
+    if not clave or '\n' in clave or '\0' in clave:
+        raise ValueError('Se requiere una clave de MariaDB en una sola línea')
+    return clave
+
+
+def conectar_mariadb(clave):
+    import pymysql
+
+    return pymysql.connect(
+        unix_socket='/run/mysqld/mysqld.sock', user='embebidos', password=clave,
+        database='obligatorio2', charset='utf8mb4', autocommit=False,
+        connect_timeout=3, read_timeout=4, write_timeout=4)
+
+
 def main():
     import pymysql
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--socket', type=Path, default=Path('/run/obligatorio2/gestor.sock'))
+    parser.add_argument('--puerto', help='Habilitar UART 4800/8N1, por ejemplo /dev/serial0')
+    parser.add_argument('--clave-archivo', type=Path, help='Archivo de credencial de MariaDB')
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    clave = getpass('Clave MariaDB de embebidos: ')
+    try:
+        clave = (leer_clave(args.clave_archivo) if args.clave_archivo is not None
+                 else getpass('Clave MariaDB de embebidos: '))
+    except (OSError, ValueError):
+        parser.error('No se pudo leer la credencial de MariaDB')
 
     def conectar():
-        return pymysql.connect(
-            unix_socket='/run/mysqld/mysqld.sock', user='embebidos', password=clave,
-            database='obligatorio2', charset='utf8mb4', autocommit=False,
-            connect_timeout=3, read_timeout=4, write_timeout=4)
+        return conectar_mariadb(clave)
 
     try:
-        servir(args.socket, Gestor(conectar, pymysql.MySQLError))
+        with ExitStack() as recursos:
+            uart = None
+            configuracion = None
+            if args.puerto:
+                import serial
+                if __package__:
+                    from ..guardar_tramas import guardar
+                else:
+                    import sys
+                    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                    from guardar_tramas import guardar
+
+                def abrir():
+                    return serial.Serial(args.puerto, baudrate=4800, bytesize=serial.EIGHTBITS,
+                                         parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE,
+                                         timeout=0.1, write_timeout=0.5, exclusive=True,
+                                         xonxoff=False, rtscts=False, dsrdtr=False)
+
+                configuracion = AlmacenConfiguracion(conectar, pymysql.MySQLError)
+                uart = recursos.enter_context(
+                    EnlaceUART(abrir, conectar, guardar, configuracion.leer))
+            servir(args.socket, Gestor(conectar, pymysql.MySQLError, uart, configuracion))
     except KeyboardInterrupt:
         pass
 

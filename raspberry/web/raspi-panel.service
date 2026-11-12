@@ -1,17 +1,17 @@
 [Unit]
 Description=Panel web del obligatorio 2 (cliente del gestor)
-After=network.target
+Wants=obligatorio2-gestor.service
+After=network.target obligatorio2-gestor.service
 
 [Service]
-Type=simple
+Type=exec
 User=pi
-WorkingDirectory=/home/pi/Obligatorio/raspberry/web
-# El gestor, ejecutado aparte, es el unico dueño de UART y MariaDB.
-# El usuario pi necesita acceso al grupo del socket Unix acordado.
-ExecStart=/usr/bin/python3 /home/pi/Obligatorio/raspberry/web/server.py --mode gestor --socket /run/obligatorio2/gestor.sock --host 0.0.0.0 --port 8080
+WorkingDirectory=/opt/obligatorio2
+ExecStart=/usr/bin/python3 -B /opt/obligatorio2/raspberry/web/server.py --mode gestor --socket /run/obligatorio2/gestor.sock --host 0.0.0.0 --port 8080
 Restart=on-failure
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=multi-user.target
