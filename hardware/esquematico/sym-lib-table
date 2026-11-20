@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "YAAJ_BluePill")(type "Legacy")(uri "${KIPRJMOD}/bibliotecas/YAAJ_BluePill.lib")(options "")(descr "Modulo Blue Pill YAAJ"))
+)

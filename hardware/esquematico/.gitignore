@@ -1,0 +1,6 @@
+*.kicad_prl
+*.lck
+~*
+.history/
+*-backups/
+*.bak
