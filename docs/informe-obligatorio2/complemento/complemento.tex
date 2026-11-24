@@ -1,0 +1,340 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,array,tabularx,booktabs,enumitem,fancyhdr,listings,xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\setlist[itemize]{leftmargin=*,nosep,topsep=3pt}
+\renewcommand{\arraystretch}{1.14}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}\fancyhf{}\fancyfoot[R]{\thepage}
+\fancyhead[L]{\small Sistemas Embebidos / Obligatorio 2}
+\fancyhead[R]{\small Complemento técnico}
+\setlength{\headheight}{14pt}
+\lstset{language=C,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny\color{gray},numbersep=7pt,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=single,rulecolor=\color{black!20},backgroundcolor=\color{black!2},tabsize=4,aboveskip=7pt,belowskip=6pt}
+\newcommand{\demofig}[2]{\begin{center}\includegraphics[width=\linewidth,height=.56\textheight,keepaspectratio]{capturas/#1}\par\smallskip{\small\textbf{Captura de demostración.} #2}\end{center}}
+\hypersetup{pdftitle={Obligatorio 2 - Cambios STM32 y casos de uso},pdfauthor={Agustina Crosa, Manuel Oyharzabal, Hernán Ochoteco}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}\thispagestyle{empty}\begin{center}
+\includegraphics[width=.24\textwidth]{../imagenes/ortlogo.png}\\[1.8cm]
+{\Huge\bfseries Sistemas Embebidos}\\[.4cm]
+{\Large Obligatorio 2}\\[1cm]
+{\LARGE\bfseries Cambios en STM32}\\[.2cm]
+{\LARGE\bfseries y casos de uso}\\[.6cm]
+{\large Documento complementario al informe de diseño}\\[1.4cm]
+Agustina Crosa -- 282801\\
+Manuel Oyharzabal -- 312820\\
+Hernán Ochoteco -- 271074\\[1cm]
+\textbf{Docentes:} Diego Sáez e Ignacio Olazábal\\[1cm]
+Universidad ORT Uruguay\\
+Ingeniería en Electrónica y Telecomunicaciones
+\vfill
+Noviembre de 2026\\[.3cm]
+\small Código real del repositorio; imágenes obtenidas del modo demo.\\
+Las imágenes ilustran la interfaz y no acreditan pruebas físicas nuevas.
+\end{center}\end{titlepage}
+\setcounter{page}{1}
+\hypersetup{pageanchor=true}
+\section{Alcance y comparación con el obligatorio 1}
+Este complemento desarrolla dos entregables: las modificaciones realizadas
+en STM32 y los casos de uso del sistema. El informe principal conserva las
+decisiones de arquitectura, multitarea, persistencia y pruebas en banco.
+
+La comparación utiliza \texttt{99f67c9} como versión final del obligatorio 1
+y \texttt{bd0dda2} como versión integrada del obligatorio 2. Los fragmentos
+son transcripciones del código de esta última versión, con sus líneas reales;
+algunos muestran bloques parciales y se explican dentro de su función.
+El archivo adjunto \path{cambios-stm32.patch} conserva la comparación completa
+de Core, Proyecto y el archivo IOC, incluidos cambios de comentarios.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}YY@{}}\toprule
+Aspecto & Obligatorio 1 & Obligatorio 2 \\\midrule
+Intercambio UART & Comandos de estado y umbrales; telemetría P/B. & REQ/RSP con ID y adquisición W solicitada desde web. \\
+Adquisición & Periódica y botón. & Se reutiliza Periódica para ejecutar W por notificación. \\
+Arranque & Umbrales por defecto en RAM. & BOOT,2 permite restaurar los umbrales guardados en Raspberry. \\
+Canal físico & UART a 9600 baudios. & UART aislada a 4800/8N1, TX hasta 128 bytes. \\
+\bottomrule\end{tabularx}
+
+Se mantienen las seis tareas, los pines del sensor, LED, botón y USART2,
+el mutex del sensor y la validación de umbrales. No se agregó una tarea
+para cada petición HTTP ni escritura de Flash en la STM32.
+
+\subsection*{Velocidad, buffers y plazo TX}
+\path{Obligatorio.ioc} fija \texttt{USART2.BaudRate=4800}. El bloque USER CODE
+siguiente asegura ese valor aun cuando la parte generada de main conserva
+la asignación anterior de 9600 antes de reinicializar el periférico:
+\noindent{\footnotesize\path{Core/Src/main.c}, líneas 373--384.}\par
+\lstinputlisting[firstnumber=373]{codigo/baud.c}
+
+El port valida 4800/8N1. \path{uart_driver.h} cambia \texttt{UART\_TX\_MAX}
+de 96 a 128; las colas conservan cuatro tramas TX y 64 elementos RX.
+\path{uart_driver.c} cambia el plazo de fin de TX de 250 a 350 ms: 128 bytes
+8N1 a 4800 requieren unos 267 ms de cable. Es un cálculo, no una medición
+de tiempo de respuesta. El comentario antiguo de 250 ms en el header no es
+el valor ejecutado; la constante del driver es 350 ms.
+
+\newpage
+\section{Comandos correlacionados y compatibilidad}
+\texttt{request\_id} se agrega al sobre \texttt{app\_evento\_t} para que
+Control responda a la solicitud que originó el comando. El valor cero se
+reserva para comandos antiguos o eventos espontáneos. El parser acepta el
+prefijo \texttt{REQ,id,} con ID decimal no nulo y el comando nuevo
+\texttt{MEASURE}; los comandos base siguen disponibles.
+\noindent{\footnotesize\path{Proyecto/App/Src/app_protocolo.c}, líneas 31--49.}\par
+\lstinputlisting[firstnumber=31]{codigo/parser.c}
+\noindent{\footnotesize El fragmento termina antes de la llave de cierre de la función.}\par
+
+La función auxiliar \texttt{app\_protocolo\_request\_id} rechaza cero,
+overflow y separadores inválidos. RX sólo interpreta una línea completa y
+publica el evento; no ejecuta una lectura del sensor. La semántica de
+umbrales se valida después en Control.
+
+Al responder, el formateador antepone el ID sin superar la capacidad del
+buffer ni el límite de transmisión. Con ID cero conserva la trama base:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_protocolo.c}, líneas 118--128.}\par
+\lstinputlisting[firstnumber=118]{codigo/respuesta.c}
+\noindent{\footnotesize El fragmento termina antes de la llave de cierre de la función.}\par
+
+\textbf{Ejemplo de protocolo, no captura de cable:}
+\begin{lstlisting}[language={},numbers=none]
+REQ,102,MEASURE
+RSP,102,MEAS,14,360,W
+\end{lstlisting}
+102 identifica la solicitud; 14 identifica el intento de adquisición.
+P/B pueden intercalarse sin completar la petición 102. Una consulta
+\texttt{GET\_STATUS} devuelve el estado conservado y no dispara el sensor.
+
+\newpage
+\section{Medición web: admisión y ejecución}
+\subsection*{Control admite una solicitud sin esperar al sensor}
+Control conserva el ID activo en \texttt{s\_w\_id}. Una nueva W mientras
+existe otra devuelve BUSY. La notificación transfiere el ID a Periódica
+sin sobrescribir otra notificación pendiente:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_integracion.c}, líneas 331--344.}\par
+\lstinputlisting[firstnumber=331]{codigo/admision.c}
+
+Si falla la entrega de la notificación, se libera la admisión y se responde
+INTERNAL. Si tiene éxito, Control continúa procesando otros eventos.
+El origen web se agrega a \texttt{app\_origen\_t} y se serializa como W.
+
+\subsection*{Periódica adquiere y publica un resultado separado}
+\noindent{\footnotesize\path{Proyecto/App/Src/app_integracion.c}, líneas 178--188.}\par
+\lstinputlisting[firstnumber=178]{codigo/periodica.c}
+
+La tarea usa \texttt{app\_adquisicion\_leer}, que asigna ID de intento y
+llama a \texttt{us015\_leer} con presupuesto de 200 ms. El driver conserva
+su mutex; no se agrega otro bloqueo del sensor. Separar lectura de publicación
+permite que P/B usen la cola común y W use un mailbox de un elemento.
+
+El calendario periódico absoluto de tres segundos se conserva. Si hay un
+vencimiento P, se ejecuta una lectura atrasada y se avanza al próximo
+vencimiento futuro; no se acumula una ráfaga de períodos perdidos.
+Una W no reinicia el calendario de P.
+
+\newpage
+\section{Resultado W, errores y entrega única}
+Un error de sensor es un intento válido para el protocolo, no una distancia
+de cero. La capa de adquisición conserva el código de resultado y limpia
+la medición cuando no es utilizable:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_adquisicion.c}, líneas 43--52.}\par
+\lstinputlisting[firstnumber=43]{codigo/adquisicion.c}
+
+El fragmento pertenece a \texttt{app\_adquisicion\_leer}; el cero interno
+no se publica como una distancia correcta. El formateador emite
+\texttt{ERR,SENSOR,...,W} y el gestor guarda la distancia como NULL.
+
+Control recibe el mailbox y sólo acepta el resultado cuyo ID coincide con
+la W activa. Actualiza el estado, eventualmente el LED, y crea una única
+respuesta RSP. No envía además una MEAS espontánea para esa misma W:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_integracion.c}, líneas 253--263.}\par
+\lstinputlisting[firstnumber=253]{codigo/resultado.c}
+
+Estos bloques son parte de \texttt{revisar\_w}. Si el mailbox no admite el
+resultado, Periódica lo conserva y realiza un reintento no bloqueante tras
+20 ms; si vuelve a fallar, notifica el fallo a Control. Los avisos y
+resultados antiguos no liberan una W nueva.
+
+\texttt{cerrar\_w} intenta encolar la respuesta en TX. Si falta espacio,
+retiene el texto y hace un único reintento tras 20 ms mientras Control
+sigue atendiendo otros eventos. Al encolar o agotar ese intento libera la
+W. Encolar no prueba recepción remota; el gestor no reenvía automáticamente
+MEASURE después de un timeout porque podría duplicar una adquisición.
+
+\newpage
+\section{Arranque y restauración de umbrales}
+El estado de configuración aplicado sigue en RAM de la STM32. La persistencia
+se implementa en MariaDB y se restaura por UART, alternativa prevista por la
+letra. Para ello se agregan \texttt{s\_rx\_lista}, \texttt{s\_configurada}
+y \texttt{s\_boot\_proximo}, propiedad operativa de Control.
+
+RX publica \texttt{APP\_EVENTO\_RX\_LISTA} después de habilitar recepción.
+Desde ese momento Control anuncia el arranque cada dos segundos hasta
+recibir un SET\_THRESH válido:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_integracion.c}, líneas 291--294.}\par
+\lstinputlisting[firstnumber=291]{codigo/boot.c}
+
+El bloque continúa con su llave de cierre. No se acumulan anuncios vencidos
+si TX está llena. BOOT,2 indica versión de protocolo, no un contador único
+de reinicios.
+
+Al aplicar umbrales válidos se detiene el anuncio incluso si el ACK se pierde:
+\noindent{\footnotesize\path{Proyecto/App/Src/app_integracion.c}, líneas 317--323.}\par
+\lstinputlisting[firstnumber=317]{codigo/configuracion.c}
+
+El bloque continúa creando el ACK correlacionado; si falla la validación,
+responde THRESH. La lógica existente \texttt{app\_control\_configurar}
+valida $20\leq U1<U2\leq4000$ mm, modifica ambos valores y recalcula el LED
+con la última medida válida. El ACK confirma estado en RAM, no persistencia.
+
+\textbf{Secuencia completa de restauración:}
+\begin{enumerate}[nosep,leftmargin=*]
+\item Raspberry carga de MariaDB los umbrales deseados.
+\item Al arrancar, reconectar UART o recibir BOOT, envía SET\_THRESH.
+\item Espera el ACK de esa solicitud y verifica mediante GET\_STATUS.
+\item Informa configuración aplicada sólo si coincide con la deseada.
+\end{enumerate}
+En el arranque se crea \texttt{s\_w\_mailbox=xQueueCreate(1U,sizeof(app\_evento\_t))}
+y se comprueba junto con las otras colas antes de crear tareas. La
+ampliación mantiene seis tareas de aplicación; se incorpora ese mailbox
+y coordinación mediante notificaciones, sin otra pila para medición web.
+
+\newpage
+\section{Caso de uso 1: consultar estado y medir desde web}
+\textbf{Actor y precondición:} usuario en navegador; panel disponible y
+enlace sincronizado. \textbf{Consultar estado} solicita GET\_STATUS, mientras
+\textbf{Medir ahora} pide una adquisición nueva equivalente en finalidad
+al pulsador físico.
+
+\textbf{Recorrido:} el usuario pulsa Medir ahora; web envía HTTP al gestor,
+éste coordina REQ/MEASURE y recibe RSP/W; el resultado se guarda y la
+pantalla actualiza última válida y último intento. Debe mostrarse origen
+web e ID de intento, sin crear una segunda fila W para la misma respuesta.
+\demofig{01-medicion.png}{Vista tras pulsar Medir ahora: ID 25, 440 mm y origen web, todos simulados.}
+\textbf{Relación con STM32:} admisión en Control, notificación a Periódica,
+lectura con origen W y respuesta correlacionada explicadas en secciones 2--4.
+
+\textbf{Alcance de esta ejecución:} la demo ejercita la interfaz con su doble
+local; no envía bytes UART ni inserta en MariaDB. La aceptación real de P/B/W
+está registrada por separado en \path{docs/pruebas/26-aceptacion-obligatorio2.md}.
+
+\newpage
+\section{Caso de uso 2: intento con sensor sin eco}
+\textbf{Precondición:} se conserva una medida correcta anterior. En la demo
+se selecciona \textbf{Sensor sin eco} en los casos de prueba. En hardware,
+el caso corresponde a una adquisición que devuelve ese error del driver.
+
+\textbf{Resultado esperado:} último intento pasa a Sin eco; última medida
+válida conserva su ID, distancia y antigüedad. No se reemplaza por cero
+ni se pierde el origen del intento. El registro de error no tiene distancia.
+\demofig{02-sensor.png}{ID 26 sin eco; se conserva la válida ID 25 de 440 mm. Valores simulados.}
+\textbf{Relación con STM32:} adquisición retiene el resultado del driver;
+Control preserva la última válida ante un error; el formateador genera
+ERR,SENSOR y el gestor almacena NULL en distancia.
+
+\textbf{Evidencia física anterior:} el registro de aceptación describe
+IDs 486--490 sin eco y recuperación periódica desde 491. Los IDs y valores
+de esta figura pertenecen exclusivamente a la demo.
+
+\newpage
+\section{Caso de uso 3: pérdida de comunicación}
+\textbf{Acción en demo:} seleccionar \textbf{STM32 desconectada}. El panel
+muestra Sin conexión, advierte que las observaciones conservadas pueden
+ser antiguas y deja la configuración pendiente de confirmar.
+
+\textbf{Comportamiento del sistema real:} no se confunde el fallo del enlace
+con una distancia nueva ni se informa una orden aplicada sin respuesta.
+Una medición nueva debe fallar por comunicación. Al recuperar el enlace,
+el gestor resincroniza umbrales antes de admitir nuevas W.
+\demofig{03-desconexion.png}{La demo conserva observaciones anteriores e identifica su posible antigüedad.}
+\textbf{Relación con firmware:} REQ/RSP permiten detectar ausencia de respuesta;
+BOOT facilita la recuperación tras reinicio. La apertura del puerto por sí
+sola no equivale a una STM32 sincronizada.
+
+Esta figura no demuestra una desconexión eléctrica ni mide recuperación
+temporal. La recuperación real fue informada en la aceptación anterior;
+su CSV no acredita lo que mostró la pantalla durante la caída.
+
+\newpage
+\section{Caso de uso 4: guardar y aplicar umbrales}
+\textbf{Acción:} abrir Configuración, ingresar U1=300 y U2=600 mm y pulsar
+Guardar y aplicar. Ambos valores deben ser enteros y cumplir el rango.
+
+\textbf{Resultado:} se distinguen valores guardados en Raspberry, aplicados
+en STM32 y estado de sincronización. En el sistema real se confirma primero
+MariaDB; luego se aplica SET\_THRESH y se verifica GET\_STATUS. Guardado y
+aplicado representan confirmaciones diferentes.
+\demofig{04-configuracion.png}{La demo muestra 300/600 mm guardados y aplicados. La confirmación es simulada.}
+\textbf{Persistencia real:} se restaura tras BOOT o reconexión. La demo sólo
+ilustra la interfaz y no prueba un corte de energía de las placas. El ensayo
+físico de restauración de 300/600 mm está en el registro de aceptación.
+
+\newpage
+\section{Caso de uso 5: historial y descarga CSV}
+\textbf{Acción:} elegir Desde/Hasta con precisión de segundos y pulsar
+Buscar registros. El historial debe incluir adquisiciones P/B/W, ordenadas
+por recepción más reciente e ID antes de paginar; los errores no tienen
+una distancia inventada.
+
+\textbf{Descarga:} pulsar Descargar CSV para obtener todo el intervalo sin
+cargarlo completo en la interfaz. Se verificó una descarga de la demo;
+sus fechas y medidas son ficticias. Las fechas CSV se expresan en UTC,
+mientras la interfaz presenta la hora de Uruguay.
+\demofig{05-historial.png}{27 registros simulados; se ven medidas W correctas y una W sin eco.}
+\textbf{Relación con STM32:} cada trama conserva el origen y el ID de intento.
+El ID autoincremental de MariaDB es distinto; el reinicio de la STM32 no
+debe reinterpretarse como una colisión de clave de base.
+
+\newpage
+\section{Verificación, trazabilidad y archivos entregables}
+\textbf{Cambios documentados, sin modificación nueva del firmware:}
+\begin{itemize}
+\item UART física y guardas en Core/port; capacidad TX y plazo de fin.
+\item Parser REQ, respuesta RSP y errores correlacionados.
+\item Origen W, separación de lectura/publicación y admisión BUSY.
+\item Notificación a Periódica, mailbox de resultado y reintentos acotados.
+\item BOOT repetido hasta configuración válida y restauración desde Raspberry.
+\end{itemize}
+
+\textbf{Qué se ejecutó para este documento:} servidor local en modo demo,
+medición W simulada, escenarios sensor y desconexión, guardado de umbrales,
+búsqueda histórica y descarga CSV. Las cinco capturas corresponden a esa
+interfaz real usando su doble, sin STM32 ni MariaDB conectadas.
+
+\textbf{Pruebas físicas ya registradas:} la aceptación del 12/11/2026
+documenta P/B/W, error de sensor y recuperación, restauración de umbrales
+tras reinicio y corte conjunto, y arranque automático. La exportación final
+registrada contiene 66 filas. No se realizaron nuevas pruebas de placas
+ni se atribuyen a las imágenes de este complemento.
+
+\textbf{Pruebas de software históricas:} la integración registra compilación
+ARM, 2752 comprobaciones App, 22 de inicialización, 146 del driver UART,
+45 del port, 45 tests Raspberry, 16 web y nueve comprobaciones del modelo JS.
+Son resultados del desarrollo documentado, no ejecuciones repetidas para
+crear estas capturas. La memoria bajo carga del firmware extendido no se
+deduce de la captura anterior del obligatorio 1.
+
+\textbf{Archivos para reproducir la revisión:}
+\begin{itemize}
+\item \path{complemento.tex}: fuente de este documento.
+\item \path{codigo/}: fragmentos literales numerados en el documento.
+\item \path{fragmentos.json}: archivo, rango de líneas y SHA-256 de cada fuente.
+\item \path{cambios-stm32.patch}: diferencia completa entre versiones en STM32.
+\item \path{capturas/}: imágenes sin ocultar la advertencia del modo demo.
+\end{itemize}
+
+{\small\raggedright Fuentes de prueba:\\
+\path{docs/pruebas/25-uart-optica-4800.md}\\
+\path{docs/pruebas/26-aceptacion-obligatorio2.md}\\
+\path{docs/tareas/integrar-medicion-web.md}.\par}
+Código completo en \url{https://github.com/manueloyh/Obligatorio}.
+
+Se utilizó ChatGPT/Codex como apoyo para extraer y explicar los cambios,
+ejercitar la demo y redactar el complemento. Los integrantes deben revisar
+la correspondencia entre texto, código y montaje y comprender los recorridos
+para la defensa. Las capturas no sustituyen el funcionamiento exigido.
+\end{document}

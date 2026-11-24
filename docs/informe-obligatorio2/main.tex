@@ -1,0 +1,254 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,array,tabularx,booktabs,enumitem,fancyhdr,pdfpages}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{imagenes/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.17}
+\setlist[itemize]{leftmargin=*,nosep,topsep=4pt}
+\pagestyle{fancy}\fancyhf{}\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\hypersetup{pdftitle={Obligatorio 2 - Sistemas Embebidos},pdfauthor={Agustina Crosa, Hernán Ochoteco, Manuel Oyharzabal}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{Portada}
+\hypersetup{pageanchor=true}
+\setcounter{page}{1}
+\section{Sistema implementado y arquitectura}
+El sistema amplía el medidor de distancia del primer obligatorio: la STM32
+adquiere el sensor HC-SR04 y controla el LED; la Raspberry recibe las tramas,
+almacena las adquisiciones en MariaDB y publica un panel web accesible desde
+otras computadoras de una red local. Se conserva la adquisición periódica
+cada tres segundos y por pulsador, y se agrega una adquisición solicitada
+desde la web.
+
+\begin{center}
+\begin{tikzpicture}[node distance=5mm,box/.style={draw,rounded corners,align=center,minimum width=11.7cm,minimum height=9mm,font=\small},arr/.style={Latex-Latex}]
+\node[box] (web) {Navegador en otra PC: estado, medición, historial y configuración};
+\node[box,below=of web] (http) {Raspberry: servidor HTTP Python, puerto 8080};
+\node[box,below=of http] (gestor) {Raspberry: gestor local por socket Unix, JSON v1};
+\node[box,below=of gestor] (datos) {MariaDB: adquisiciones y configuración persistente};
+\node[box,below=of datos] (stm) {STM32 / FreeRTOS: sensor, pulsador, LED y UART};
+\draw[arr] (web)--(http);
+\draw[arr] (http)--(gestor);
+\draw[arr] (gestor)--(datos);
+\draw[arr] (gestor.east) -- ++(0.7,0) |- node[pos=.7,right,font=\scriptsize,align=left]{UART aislada\\4800/8N1} (stm.east);
+\end{tikzpicture}
+\end{center}
+
+El servidor web delega sus operaciones al gestor. El gestor es el único
+proceso que abre la UART y centraliza el acceso a MariaDB. Esta separación
+evita que un cliente HTTP compita por los bytes del puerto y permite conservar
+la recepción mientras se atienden consultas o se escribe en la base.
+
+Se utiliza MariaDB, compatible con el requisito MySQL, disponible en el
+Raspbian del banco. La aceptación final se documentó con una Raspberry Pi
+3 B+, aunque las primeras pruebas se realizaron con una Pi 2 Model B.
+La configuración inicial registrada fue Raspbian 12 de 32 bits; no se
+atribuye esa misma imagen a todas las placas sin verificarla.
+
+El panel permite consultar el estado, solicitar \textbf{Medir ahora}, buscar
+por intervalo con precisión de segundos, paginar y descargar CSV. El refresco
+es manual y al terminar acciones; no se programó un sondeo periódico agresivo.
+Si la comunicación serial no está disponible se informa al usuario.
+
+\textbf{Extra seleccionado:} arranque automático con systemd de MariaDB,
+gestor y web, para recuperar el servicio tras un apagado sin iniciar scripts
+por SSH. El circuito completo se adjunta al final del documento.
+
+\newpage
+\section{Modificaciones en STM32 y enlace físico}
+La aplicación conserva la división en seis tareas del primer obligatorio:
+Periódica, Botón, Control, LED, UART RX y UART TX. Control mantiene el estado
+y procesa los eventos; el driver del sensor protege cada adquisición con un
+mutex. Las colas transportan copias de eventos y tramas, y la cola del LED
+conserva la orden más reciente mediante sobrescritura.
+
+Las modificaciones para la integración son:
+\begin{itemize}
+\item Solicitudes \texttt{REQ} y respuestas \texttt{RSP} con identificador para
+correlacionar comandos sin confundirlos con telemetría periódica o de botón.
+\item Comando \texttt{MEASURE}, con adquisición de origen W; se conservan P
+para periódica y B para pulsador.
+\item Anuncio \texttt{BOOT,2} para restaurar umbrales desde la Raspberry tras
+el arranque. Los comandos base de estado y umbrales siguen disponibles.
+\item USART2 a 4800 baudios, 8 bits, sin paridad y un bit de parada. Las
+tramas TX admiten hasta 128 bytes y esperan su finalización hasta 350 ms.
+\end{itemize}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+Función & Conexión del montaje \\\midrule
+UART STM32 & PA2 TX y PA3 RX (USART2). \\
+UART Raspberry & GPIO14 TX, pin físico 8; GPIO15 RX, pin físico 10. \\
+Sensor & PA6 TRIG; ECHO mediante interruptor y divisor 10 k$\Omega$/18 k$\Omega$ a PA10. \\
+LED y botón & PB12, resistencia 330 $\Omega$ y LED a tierra; PB13 a tierra con pull-up interno. \\
+\bottomrule\end{tabularx}\end{center}
+
+El enlace usa un 4N25 por sentido. Cada LED de entrada se conecta al TX con
+330 $\Omega$ y a la tierra del emisor. El colector se alimenta con 3,3 V del
+receptor; el emisor entrega RX con resistencia a la tierra del receptor y
+la base queda abierta. El esquema del equipo especifica 820 $\Omega$ en
+el receptor STM32 y 1 k$\Omega$ en el receptor Raspberry. Se mantienen
+separadas las tierras de ambos dominios.
+
+En los ensayos, el retorno Raspberry a STM32 presentó errores a 9600 baudios
+y funcionó con comandos espaciados a 4800. Se eligió esta velocidad para el
+montaje final. Como referencia de diseño, 128 bytes en 8N1 requieren
+aproximadamente 267 ms de transmisión; no es una medición de latencia total.
+
+La alimentación representada es 3,3 V desde ST-Link para la STM32 y una
+salida marcada 5 V para el sensor. La tensión real de esa salida y su
+correspondencia con el montaje final deben cotejarse antes de cerrar el
+informe. Los conectores de alimentación del dibujo representan funciones,
+no el orden físico de los contactos del ST-Link.
+
+\newpage
+\section{Multitarea e intercambio de información en Linux}
+Linux ejecuta tres servicios: MariaDB, el gestor de integración y el servidor
+web. La concurrencia se implementa con procesos, hilos y colas de Python;
+no se intenta reproducir las prioridades de FreeRTOS en Linux.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{3.2cm}Y@{}}\toprule
+Ejecutor & Responsabilidad y comunicación \\\midrule
+Servidor HTTP & Atiende clientes con \texttt{ThreadingHTTPServer}; envía una petición JSON al socket Unix del gestor. En modo gestor no abre UART ni base propia. \\
+Servidor del gestor & Atiende conexiones al socket con hilos; valida operaciones y delega comandos a la cola UART. Un bloqueo protege los cambios de configuración. \\
+Hilo UART & Único dueño del puerto; encuadra líneas, interpreta tramas y serializa solicitudes. Gestiona correlación, plazos, reconexión y sincronización. \\
+Hilo MariaDB & Consume la cola de adquisiciones y confirma cada inserción. Una escritura lenta no se ejecuta dentro del lector UART. \\
+Lector de configuración & Un trabajador separado obtiene de la base los umbrales que se restaurarán en la STM32. \\
+\bottomrule\end{tabularx}\end{center}
+
+La cola de órdenes admite ocho trabajos y la de adquisiciones 256 elementos.
+Cada orden incluye un plazo y un \texttt{Future} para comunicar su resultado
+al solicitante. Una \texttt{Condition} protege el estado del enlace y la
+configuración aplicada; eventos coordinan la detención. Las capacidades son
+límites de memoria y no garantizan ausencia de pérdidas ante cualquier carga.
+
+\textbf{Adquisición espontánea:} el hilo UART completa una línea, registra su
+hora UTC, valida la trama P/B y publica los campos en la cola de adquisiciones.
+El trabajador de MariaDB ejecuta el INSERT. La web recupera las filas a través
+del gestor, no por lectura directa del puerto.
+
+\textbf{Medición web:} el navegador envía una petición HTTP; el gestor encola
+\texttt{MEASURE} y el hilo UART transmite un \texttt{REQ} con ID. Una respuesta
+W correlacionada se guarda y devuelve el ID de base cuando la inserción se
+confirma. Si el guardado falla, se informa \texttt{persisted=false}; una
+respuesta tardía o con otro ID no completa otra solicitud ni duplica la fila W.
+
+Los mensajes del socket llevan versión, \texttt{request\_id}, operación y
+argumentos, separados por LF. El ID del socket, el ID de solicitud UART y el
+ID de adquisición STM32 tienen funciones distintas. El socket de despliegue
+es \texttt{/run/obligatorio2/gestor.sock}; el navegador accede por HTTP.
+
+\newpage
+\section{Datos, persistencia y recuperación}
+\subsection*{Fecha e historial}
+La fecha se calcula en la Raspberry al completar la recepción de una línea,
+antes de insertarla. Se almacena en UTC con milisegundos en
+\texttt{recibido\_en DATETIME(3)}. Es hora de recepción, no una marca del
+instante físico de adquisición. La sincronización del reloj de la Pi resulta
+necesaria para consultar intervalos coherentes.
+
+La tabla \texttt{adquisiciones} contiene ID autoincremental de MariaDB,
+\texttt{id\_stm32}, origen P/B/W, código de resultado y distancia en milímetros.
+Ante error de sensor la distancia es NULL. Un índice por fecha e ID permite
+ordenar el historial; el ID de la STM32 puede reiniciarse y no es la clave
+primaria del registro.
+
+El historial muestra las filas más recientes primero y pagina de a cien.
+La descarga CSV mantiene el orden cronológico y se transmite como flujo para
+evitar incorporar todo el historial al documento del navegador. El final de
+un flujo CSV no incluye una comprobación de integridad de extremo a extremo:
+una descarga interrumpida debe verificarse en el cliente.
+
+\subsection*{Umbrales y corte de energía}
+La tabla \texttt{configuracion} conserva un único par deseado U1/U2,
+validado con $20\leq U1<U2\leq4000$ mm. Se eligió la alternativa de persistir
+en la Raspberry y anunciar el arranque de la STM32, prevista por la letra,
+sin agregar escritura de Flash al firmware.
+
+Al guardar desde la web se confirma primero la transacción en MariaDB. El
+gestor aplica \texttt{SET\_THRESH}, espera su ACK correlacionado y consulta
+\texttt{GET\_STATUS} para confirmar los valores. Distingue configuración
+guardada de configuración aplicada. Si la placa no confirma, informa pendiente
+sin afirmar que el cambio se perdió o que ya está activo.
+
+El mismo proceso se ejecuta al iniciar el gestor, reconectar UART o recibir
+\texttt{BOOT,2}. Durante la sincronización no se admiten nuevas mediciones
+web. Un reinicio invalida las solicitudes pendientes, evitando repetir
+automáticamente una medición cuyo resultado podría haberse perdido.
+
+\subsection*{Arranque y límites}
+Systemd inicia MariaDB (\texttt{mariadb.service}), el gestor
+(\texttt{obligatorio2-gestor.service})
+y \texttt{raspi-panel.service}. El gestor recibe la clave mediante una
+credencial de systemd; no se incluye la contraseña en el repositorio.
+Los servicios de aplicación se ejecutan como \texttt{pi}, con acceso UART
+por \texttt{dialout}.
+
+La cola de adquisiciones está en RAM: no se garantiza conservación de trabajos
+pendientes ante un apagado abrupto. Si MariaDB no confirma una inserción, el
+gestor registra el fallo y no reintenta esa adquisición. El sistema informa
+fallos; no se presenta como almacenamiento infalible ni como servicio público
+de Internet. El despliegue previsto es una red privada de laboratorio.
+
+\newpage
+\section{Pruebas realizadas y cierre de entrega}
+La aceptación registrada el 12/11/2026 corresponde a la integración de
+firmware, gestor y web con Raspberry Pi 3 B+ y dos 4N25 a 4800/8N1. La
+evidencia combina exportaciones CSV revisadas y observaciones del operador.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{3.5cm}Y@{}}\toprule
+Caso de uso & Resultado registrado \\\midrule
+Medición periódica y botón & Filas P/B visibles en historial. El ID STM32 482 aparece como pulsador con 257 mm. \\
+Error y recuperación & IDs 486--490 sin eco y sin distancia; las medidas periódicas se recuperan desde 491. \\
+Medir desde la web & En la exportación final: ID STM32 1184 sin eco, 1187 correcto con 79 mm y 4 correcto con 78 mm después del reinicio. \\
+Historial y CSV & Orden más reciente primero confirmado por el operador. CSV final: 66 filas, sin IDs MariaDB duplicados, errores sin distancia y hora UTC. \\
+Persistencia & Guardado y aplicación de 300/600 mm; recuperación confirmada tras reiniciar STM32 y tras apagar ambas placas. \\
+Enlace y arranque & Recuperación del enlace y funcionamiento del arranque automático informados por el operador. \\
+\bottomrule\end{tabularx}\end{center}
+
+La exportación final abarca de 14:26:22.781 a 14:29:48.396 UTC: 31 periódicas
+correctas, 30 periódicas sin eco, dos pulsaciones correctas, dos medidas web
+correctas y una web sin eco. Con 300/600 mm, las frecuencias de LED previstas
+son 5, 2 y 0,5 Hz según la banda; no se registró medición instrumental de esas
+frecuencias en esta corrida.
+
+Las verificaciones de software registradas incluyen compilación ARM, bancos
+de App y UART, 45 tests Raspberry, 16 tests web y nueve comprobaciones del
+modelo JavaScript. Se usaron dobles para errores, correlación, duplicados y
+reinicios. Estos resultados históricos no equivalen a nuevas pruebas físicas.
+El esquema corregido se revisó el 24/11/2026: ERC sin errores y con 12
+advertencias de huellas para un eventual PCB, sin desactivar comprobaciones.
+
+\textbf{Pendiente de revisión del equipo:} confirmar la alimentación efectiva
+del sensor y cotejar el circuito con el montaje final; revisar portada, texto
+y evidencias antes de entregar. No se adjuntan aquí las exportaciones originales
+porque su disponibilidad actual en el repositorio no está acreditada.
+
+\textbf{Uso de IA:} se utilizó ChatGPT/Codex como apoyo en diseño, programación,
+documentación y revisión. Este borrador se elaboró a partir del repositorio,
+la consigna y los registros de pruebas. Los integrantes deben revisar su
+contenido y poder justificar personalmente la implementación en la defensa.
+
+{\small\raggedright
+\textbf{Trazabilidad:} código integrado en \texttt{bd0dda2}. Evidencias:\\
+\path{docs/pruebas/25-uart-optica-4800.md}\\
+\path{docs/pruebas/26-aceptacion-obligatorio2.md}\\
+\path{docs/tareas/integrar-medicion-web.md}\\
+Esquema del equipo: \path{hardware/esquematico/}.
+El anexo reproduce su PDF corregido.\par}
+
+\includepdf[pages=-,landscape=true,pagecommand={\thispagestyle{empty}}]{../../hardware/esquematico/Embebidos_esquematico.pdf}
+\end{document}

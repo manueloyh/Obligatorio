@@ -1,0 +1,65 @@
+[
+  {
+    "fragmento": "baud",
+    "archivo": "Core/Src/main.c",
+    "inicio": 373,
+    "fin": 384,
+    "sha256_fuente": "c6078e7ec90e57a3aa71c37938ffa8ce721fdb372d670a754b24c47a32b6c781"
+  },
+  {
+    "fragmento": "parser",
+    "archivo": "Proyecto/App/Src/app_protocolo.c",
+    "inicio": 31,
+    "fin": 49,
+    "sha256_fuente": "c08412184cc179689ebed84e61510af010c9dd423e50251ce7993af98080c3b2"
+  },
+  {
+    "fragmento": "respuesta",
+    "archivo": "Proyecto/App/Src/app_protocolo.c",
+    "inicio": 118,
+    "fin": 128,
+    "sha256_fuente": "c08412184cc179689ebed84e61510af010c9dd423e50251ce7993af98080c3b2"
+  },
+  {
+    "fragmento": "admision",
+    "archivo": "Proyecto/App/Src/app_integracion.c",
+    "inicio": 331,
+    "fin": 344,
+    "sha256_fuente": "1215c2c581e1d6aa7799329e87969d24540b62a30021a883e88513adcee0443a"
+  },
+  {
+    "fragmento": "adquisicion",
+    "archivo": "Proyecto/App/Src/app_adquisicion.c",
+    "inicio": 43,
+    "fin": 52,
+    "sha256_fuente": "a37c86536153ffd3208d008765f81ad4430fa39f5cf93edd0984d35952886963"
+  },
+  {
+    "fragmento": "periodica",
+    "archivo": "Proyecto/App/Src/app_integracion.c",
+    "inicio": 178,
+    "fin": 188,
+    "sha256_fuente": "1215c2c581e1d6aa7799329e87969d24540b62a30021a883e88513adcee0443a"
+  },
+  {
+    "fragmento": "resultado",
+    "archivo": "Proyecto/App/Src/app_integracion.c",
+    "inicio": 253,
+    "fin": 263,
+    "sha256_fuente": "1215c2c581e1d6aa7799329e87969d24540b62a30021a883e88513adcee0443a"
+  },
+  {
+    "fragmento": "boot",
+    "archivo": "Proyecto/App/Src/app_integracion.c",
+    "inicio": 291,
+    "fin": 294,
+    "sha256_fuente": "1215c2c581e1d6aa7799329e87969d24540b62a30021a883e88513adcee0443a"
+  },
+  {
+    "fragmento": "configuracion",
+    "archivo": "Proyecto/App/Src/app_integracion.c",
+    "inicio": 317,
+    "fin": 323,
+    "sha256_fuente": "1215c2c581e1d6aa7799329e87969d24540b62a30021a883e88513adcee0443a"
+  }
+]

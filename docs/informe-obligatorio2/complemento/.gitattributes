@@ -1,0 +1,2 @@
+# Preservar el diff literal: las lineas de contexto vacias contienen un espacio.
+cambios-stm32.patch text eol=lf whitespace=-blank-at-eol
