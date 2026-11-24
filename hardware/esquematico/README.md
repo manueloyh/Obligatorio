@@ -18,12 +18,12 @@ La alimentacion de 5 V del sensor desde ST-Link procede del registro anterior
 del montaje y queda por confirmar fisicamente. Mantener separados los dominios
 de alimentacion y tierra STM32/Raspberry conforme al montaje aislado.
 
-ERC ejecutado sobre una copia guardada con KiCad CLI 10 el 19/11/2026:
-1 error por etiqueta vacia sin conexion en (104.14 mm, 81.28 mm) y 12 advertencias
-de huellas. Ver `ERC-actual.rpt`. No se excluyeron comprobaciones ni se modifico
-el esquema para ocultar avisos. El informe anterior del usuario era previo al
-ultimo guardado y no se incluye. Pendiente resolver la etiqueta vacia antes del
-cierre de entrega; las huellas corresponden a un eventual trabajo de PCB.
+ERC actualizado el 24/11/2026 con KiCad CLI 10: **0 errores y 12 advertencias**
+de huellas. Se elimino exclusivamente la etiqueta vacia sin conexion en
+(104.14 mm, 81.28 mm); no se modificaron cables, pines ni valores del circuito.
+Ver `ERC-actual.rpt`. El PDF se regenero desde el esquema corregido.
+Las advertencias de huellas corresponden a un eventual trabajo de PCB;
+no se excluyeron comprobaciones para ocultarlas.
 ERC no acredita correspondencia con el montaje fisico ni verifica valores reales.
 
 Se excluyen PCB vacia, preferencias .kicad_prl, historiales, respaldos y bloqueos.

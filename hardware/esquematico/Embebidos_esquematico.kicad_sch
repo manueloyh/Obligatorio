@@ -4934,16 +4934,6 @@
 		)
 		(uuid "fe11fc56-e205-4004-bf97-34c727eb72b1")
 	)
-	(label ""
-		(at 104.14 81.28 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "b0af5f84-259a-4e9c-9315-152f3dddd2d2")
-	)
 	(global_label "RASP_5V"
 		(shape input)
 		(at 214.63 106.68 180)

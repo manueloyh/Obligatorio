@@ -12,3 +12,12 @@ para origen, alcance, alimentacion pendiente de confirmar y resultados ERC.
 La copia guardada presenta 1 error de etiqueta vacia y 12 advertencias de huellas;
 se conserva como entrega para revision, sin declararla libre de errores.
 El push debe confirmarse por su resultado; crear la rama no implica publicacion.
+
+## Correccion e integracion — 24/11/2026
+
+El usuario autorizo corregir el error, integrar a main y publicar en GitHub.
+Se elimino la unica etiqueta vacia sin conexion, sin cambiar conexiones ni
+componentes. Se regeneraron PDF e informe ERC: 0 errores y 12 advertencias
+por huellas. No se excluyeron comprobaciones. Se conservaron las preferencias
+locales de CubeIDE y el borrador no versionado en hardware/esquematico-obl2.
+La integracion se realiza con squash; consultar Git para confirmar publicacion.
